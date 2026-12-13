@@ -42,9 +42,11 @@ class Instrument:
     right_looking: bool = False  # SAR gleda samo desno od pravca kretanja
 
 
-# Grubo, iz javnih specifikacija misija; dovoljno za "da li je Barič mogao biti u kadru".
+# Grubo, iz javnih specifikacija misija. Sentinel-1 IW: upadni ugao 29-46°, oko
+# 340-625 km od podsatelitske tačke, desno. Ovo kaže gde je snimak MOGUĆ;
+# da li je snimljen vidi se tek u katalogu (S1 ne snima na svakom preletu).
 INSTRUMENTS = {
-    "SENTINEL-1": Instrument("SAR (IW, 250 km)", 230, 480, False, right_looking=True),
+    "SENTINEL-1": Instrument("SAR IW", 340, 625, False, right_looking=True),
     "SENTINEL-2": Instrument("MSI (290 km)", 0, 145, True),
     "LANDSAT": Instrument("OLI/TIRS (185 km)", 0, 92, True),
     "NOAA": Instrument("VIIRS (3040 km)", 0, 1520, False),
