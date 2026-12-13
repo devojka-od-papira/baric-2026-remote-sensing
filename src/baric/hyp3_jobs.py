@@ -5,7 +5,7 @@ koji obuhvata 12. decembar, u odnosu na par pre događaja, pokazuje promenu
 na tlu (rušenje, izgorele površine, nasip).
 
     pip install hyp3_sdk
-    # Earthdata prijava u ~/.netrc:  machine urs.earthdata.nasa.gov login ... password ...
+    # Earthdata token: urs.earthdata.nasa.gov -> Generate Token; skripta ga traži pri pokretanju
     python -m baric.hyp3_jobs submit      # pošalje poslove (besplatni krediti)
     python -m baric.hyp3_jobs download    # preuzme gotove u data/hyp3/
 
@@ -44,7 +44,7 @@ def search_post_event() -> None:
 
 def submit() -> None:
     import hyp3_sdk
-    hyp3 = hyp3_sdk.HyP3()  # čita ~/.netrc
+    hyp3 = hyp3_sdk.HyP3(prompt="token")  # pita za Earthdata token, nigde ga ne čuva
     batch = hyp3_sdk.Batch()
     for name, (ref, sec) in PAIRS.items():
         if sec is None:
@@ -58,7 +58,7 @@ def submit() -> None:
 
 def download(out: Path = Path("data/hyp3")) -> None:
     import hyp3_sdk
-    hyp3 = hyp3_sdk.HyP3()
+    hyp3 = hyp3_sdk.HyP3(prompt="token")
     batch = hyp3.find_jobs()
     batch = hyp3_sdk.Batch([j for j in batch if (j.name or "").startswith(PROJECT)])
     batch = hyp3.watch(batch)
