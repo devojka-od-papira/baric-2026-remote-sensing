@@ -22,13 +22,16 @@ const osm = viewer.imageryLayers.addImageryProvider(
 osm.show = false;
 
 const flyBaric = () =>
-  viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.25, 44.62, 9000),
-                        orientation: { pitch: Cesium.Math.toRadians(-45) } });
+  viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.25, 44.60, 6000),
+                        orientation: { pitch: Cesium.Math.toRadians(-50) } });
 const flyGlobe = () =>
   viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.25, 44.65, 2.2e7) });
 
 const sats = Cesium.CzmlDataSource.load("data/preleti_baric.czml");
-viewer.dataSources.add(sats).then(() => viewer.clock.multiplier = 60);
+viewer.dataSources.add(sats).then((ds) => {
+  viewer.clockTrackedDataSource = ds; // sat iz CZML-a: 12-21. decembar, ne "sada"
+  viewer.timeline.zoomTo(ds.clock.startTime, ds.clock.stopTime);
+});
 
 const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { markerSymbol: "fire" })
   .then((ds) => {
@@ -36,7 +39,8 @@ const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { marker
       const p = e.properties;
       e.billboard = undefined;
       e.point = new Cesium.PointGraphics({ pixelSize: 12, color: Cesium.Color.ORANGERED,
-                                           outlineColor: Cesium.Color.YELLOW, outlineWidth: 2 });
+                                           outlineColor: Cesium.Color.YELLOW, outlineWidth: 2,
+                                           disableDepthTestDistance: Number.POSITIVE_INFINITY });
       e.description = `${p.acq_date} ${p.acq_time} UTC, satelit ${p.satellite}<br>` +
                       `FRP ${p.frp} MW, pouzdanost ${p.confidence}`;
     }
