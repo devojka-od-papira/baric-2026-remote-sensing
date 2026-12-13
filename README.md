@@ -12,6 +12,7 @@ Otvoreni podaci daljinske detekcije o noći događaja u Bariču
 | 3 | FIRMS žarišta | druga |
 | 4 | Sentinel-2 pre/posle, Sentinel-1 koherencija (HyP3) | završna |
 | 5 | 3D: Copernicus DEM i OSM zgrade u CesiumJS, GitHub Pages | završna |
+| Izloženost | Zgrade, škole, vrtići i procena stanovnika u zonama 500 m / 1 km / 2 km ([metodologija](docs/izlozenost.md), [notebook](notebooks/02_izlozenost.ipynb)) | uz završnu |
 
 ## Pokretanje
 
@@ -25,5 +26,13 @@ pip install -e .
 
 
 
+## Izloženost
+
+![Mapa izloženosti](outputs/izlozenost/mapa_izlozenosti.png)
+
+Do 2 km od granice kompleksa: ≈ 4.900 zgrada i ≈ 8.450 stanovnika po HRSL proceni.
+Osnovna škola „14. oktobar“ je ≈ 365 m od granice. Ovo je **izloženost**, ne procena
+žrtava. Izvori i ograničenja: [docs/izlozenost.md](docs/izlozenost.md).
+
 ## Licenca
-Kod: MIT. Podaci: po licenci izvora (CelesTrak, EUMETSAT, NASA FIRMS, Copernicus, OSM).
+Kod: MIT. Podaci: po licenci izvora (CelesTrak, EUMETSAT, NASA FIRMS, Copernicus, OSM, Overture Maps, Meta/CIESIN HRSL).

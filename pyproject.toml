@@ -10,6 +10,7 @@ dependencies = ["orbit-explorer", "numpy", "pandas", "matplotlib", "sgp4>=2.27"]
 
 [project.optional-dependencies]
 eo = ["satpy", "eumdac", "rasterio"]
+exposure = ["geopandas>=1.0", "shapely>=2.0", "rasterio", "pyarrow>=15", "folium", "jupyter"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
