@@ -41,7 +41,7 @@ Katalozi su u `archive/catalog/` (ASF za Sentinel-1 SLC, Copernicus Data Space z
 | | Pre događaja | Posle događaja |
 |---|---|---|
 | Sentinel-2 (pločica 34TDQ) | S2C 1. 12. (oblačnost pločice 4%), S2B 9. 12. (21%) | S2A 13. 12., S2C 14. 12., S2A/S2B 16. 12. |
-| Sentinel-1 silazna 153 | S1C 1. 12, S1D 7. 12. u 04:45 UTC | S1C 13. 12. u 04:45 UTC |
+| Sentinel-1 silazna 153 | S1C 1. 12, S1D 7. 12. u 04:45 UTC | S1C 13. 12. u 04:45 UTC (u katalogu, par `desc_co` spreman) |
 | Sentinel-1 uzlazna 175 | S1C 2. 12, S1D 8. 12. u 16:32 UTC | S1C 14. 12. u 16:32 UTC |
 
 Koherencija: `python -m baric.hyp3_jobs submit` (traži Earthdata token pri pokretanju).
