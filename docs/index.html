@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Barič 2026: šta su sateliti videli</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
+  <script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+  <style>
+    html, body, #globe { margin: 0; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+    #panel { position: absolute; top: 12px; left: 12px; max-width: 320px; padding: 12px 14px;
+             background: rgba(20, 22, 28, 0.85); color: #eee; border-radius: 8px; font-size: 14px; line-height: 1.4; }
+    #panel h1 { font-size: 16px; margin: 0 0 6px; }
+    #panel label { display: block; margin-top: 4px; }
+    #panel button { margin: 8px 6px 0 0; }
+  </style>
+</head>
+<body>
+  <div id="globe"></div>
+  <div id="panel">
+    <h1>Barič, 12. decembar 2026.</h1>
+    <div>Ko je gledao Barič od 12. do 20. decembra, i šta je video.</div>
+    <label><input type="checkbox" id="layer-sats" checked> Sateliti i preleti</label>
+    <label><input type="checkbox" id="layer-firms" checked> FIRMS žarišta (VIIRS)</label>
+    <label><input type="checkbox" id="layer-osm"> OpenStreetMap podloga</label>
+    <button id="go-globe">Globus</button><button id="go-baric">Barič</button>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>

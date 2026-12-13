@@ -29,7 +29,7 @@ GP elementi sa CelesTrak-a zamrznuti su 13. decembra 2026. u 04:09 UTC
 `SHA256SUMS`). Iz njih SGP4 računa sve prelete od 12. do 20. decembra i
 za svaki proverava da li je Barič, grubo, u traci snimanja instrumenta.
 
-Rezultat: **99 preleta sa Baričem u traci** za devet dana
+Rezultat: **102 preleta sa Baričem u traci** za devet dana
 ([`outputs/preleti_baric_u_traci.csv`](outputs/preleti_baric_u_traci.csv),
 svi preleti iznad horizonta u
 [`outputs/preleti_baric.csv`](outputs/preleti_baric.csv), 3D putanje u
@@ -38,7 +38,7 @@ svi preleti iznad horizonta u
 | Instrument | Sateliti | Preleta u traci |
 |---|---|---|
 | VIIRS (toplotni, 375 m) | NOAA-20, NOAA-21, Suomi NPP | 86 |
-| SAR (radar, IW) | Sentinel-1A, 1C, 1D | 6 |
+| SAR (radar, IW) | Sentinel-1A, 1C, 1D | 9 |
 | MSI (optički, 10 m) | Sentinel-2A, 2B, 2C | 5 |
 | OLI/TIRS (optički i toplotni) | Landsat 8, 9 | 2 |
 
@@ -47,15 +47,15 @@ Ključno za noć događaja (sva vremena UTC, po lokalnom +1 h):
 - Poslednji VIIRS prelet pre događaja bio je Suomi NPP u **01:57**.
   Sledeći je tek NOAA-21 u **10:34**. Između toga nijedan toplotni
   polarni satelit nije prošao iznad Bariča.
-- **Sentinel-1D je preleteo u 04:54**, na 347 km od svoje podsatelitske
-  tačke, desno od putanje, u traci IW režima. Radar ne zavisi od noći ni
-  oblaka. Da li je tada stvarno snimao, proverava se u Copernicus katalogu
-  (Faza 4).
+- Sentinel-1D je preleteo u 04:54 i geometrijski je mogao da vidi Barič,
+  ali **po ASF katalogu tada nije snimao** (nema scene za 12. decembar).
+  Geometrija kaže samo ko je mogao da gleda, a plan snimanja ko je
+  stvarno gledao. U noći događaja to nije bio nijedan polarni satelit.
 - Prvi optički pogled posle događaja: **Sentinel-2A, 13. decembar u
   09:38**, ako oblaci dozvole. Zatim Sentinel-2C 14. decembra.
-- Prvi radarski par za koherenciju posle događaja: Sentinel-1A 13.
-  decembra u 16:22 (uzlazni) i Sentinel-1A 15. decembra u 04:55
-  (silazni, ista geometrija kao 1D u noći događaja).
+- Prvi radarski snimak posle događaja: **Sentinel-1C, 13. decembar u
+  04:45** (silazna putanja 153), pa Sentinel-1C 14. decembra u 16:32
+  (uzlazna 175). Parovi pre/posle za koherenciju su u Fazi 4.
 - Geostacionarni Meteosat (SEVIRI, FCI) gleda Evropu neprekidno, na
   svakih 10 do 15 minuta. Zato je on glavni svedok same noći (Faza 2).
 
@@ -84,6 +84,26 @@ tabela preleta i FIRMS međusobno potvrđuju.
   zaglavlje), što liči na prekid u NRT isporuci, ne na odsustvo vatre.
 - MODIS (Aqua, Terra) nema detekciju kod Bariča.
 
+### Faza 4: snimci pre i posle
+
+Katalozi su u [`archive/catalog/`](archive/catalog/) (ASF za Sentinel-1
+SLC, Copernicus Data Space za Sentinel-2 L2A).
+
+| | Pre događaja | Posle događaja |
+|---|---|---|
+| Sentinel-2 (pločica 34TDQ) | S2C 1. 12. (oblačnost pločice 4%), S2B 9. 12. (21%) | S2A 13. 12., S2C 14. 12., S2A/S2B 16. 12. |
+| Sentinel-1 silazna 153 | S1C 1. 12, S1D 7. 12. u 04:45 UTC | S1C 13. 12. u 04:45 UTC |
+| Sentinel-1 uzlazna 175 | S1C 2. 12, S1D 8. 12. u 16:32 UTC | S1C 14. 12. u 16:32 UTC |
+
+Koherencija preko ASF HyP3: `python -m baric.hyp3_jobs submit`
+(Earthdata prijava u `~/.netrc`).
+
+### Faza 5: 3D
+
+[`docs/`](docs/) je CesiumJS pregledač (preleti iz CZML-a i FIRMS tačke).
+Lokalno: `python -m http.server -d docs 8000`. GitHub Pages: Settings →
+Pages → Deploy from branch → `main` / `docs`.
+
 ## Šta sledi
 
 | Faza | Sadržaj | Status | Objava |
@@ -91,15 +111,15 @@ tabela preleta i FIRMS međusobno potvrđuju.
 | 1 | Preleti: ko je gledao Barič od 12. do 20. decembra | urađeno | prva |
 | 2 | SEVIRI / FCI 3,9 µm i MTG LI, 03:00 do 05:00 UTC | čeka EUMETSAT ključ | druga |
 | 3 | FIRMS žarišta na mapi | podaci sačuvani, mapa sledi | druga |
-| 4 | Sentinel-2 pre/posle, Sentinel-1 koherencija (ASF HyP3) | u toku | završna |
-| 5 | 3D: Copernicus DEM i OSM zgrade u CesiumJS, GitHub Pages | u toku | završna |
+| 4 | Sentinel-2 pre/posle, Sentinel-1 koherencija (ASF HyP3) | katalozi i parovi spremni | završna |
+| 5 | 3D: Copernicus DEM i OSM zgrade u CesiumJS, GitHub Pages | osnovni pregledač u `docs/` | završna |
 
 ## Struktura
 
 ```
 baric-2026-remote-sensing/
-├── src/baric/        kod (passes.py: preleti i CZML)
-├── archive/          zamrznuti ulazi: GP elementi, FIRMS CSV
+├── src/baric/        kod (passes.py: preleti i CZML, hyp3_jobs.py)
+├── archive/          zamrznuti ulazi: GP elementi, FIRMS CSV, katalozi
 ├── outputs/          tabele preleta i CZML
 ├── notebooks/        01_preleti … 06_3d
 ├── docs/             GitHub Pages: mapa i 3D
@@ -126,7 +146,8 @@ direktorijuma; vidi napomenu na vrhu `src/baric/passes.py`.
   raste, ali ostaje reda sekundi za ovaj raspon.
 - „U traci“ je gruba geometrijska provera iz javnih specifikacija
   instrumenata (širina trake, SAR gleda desno, optički samo danju). Ne
-  znači da je snimak napravljen: to zavisi od plana snimanja misije.
+  znači da je snimak napravljen: to zavisi od plana snimanja misije, pa
+  se svaki radarski i optički prelet proverava u katalogu (Faza 4).
 - FIRMS NRT podaci mogu kasnije da se dopune ili zamene standardnim
   proizvodima. Ovde je sačuvano tačno ono što je bilo dostupno u 04:39
   UTC 13. decembra.
