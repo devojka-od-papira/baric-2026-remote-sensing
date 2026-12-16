@@ -8,7 +8,7 @@ Otvoreni podaci daljinske detekcije o noći događaja u Bariču
 | Faza | Sadržaj | Objava |
 |---|---|---|
 | 1 | Preleti: ko je gledao Barič od 12. do 20. decembra | prva |
-| 2 | SEVIRI / FCI 3,9 µm i MTG LI, 03:00–05:00 UTC | druga |
+| 2 | SEVIRI / FCI 3,9 µm i MTG LI, 01:30–05:30 UTC | druga |
 | 3 | FIRMS žarišta | druga |
 | 4 | Sentinel-2 pre/posle, Sentinel-1 koherencija (HyP3) | završna |
 | 5 | 3D: Copernicus DEM i OSM zgrade u CesiumJS, GitHub Pages | završna |
@@ -27,6 +27,15 @@ pip install -e .
 
 ## Licenca
 Kod: MIT. Podaci: po licenci izvora (CelesTrak, EUMETSAT, NASA FIRMS, Copernicus, OSM).
+
+## Faza 2: MTG LI (Lightning Imager)
+
+`PYTHONPATH=src python -m baric.meteosat download li`, pa `analyze li` (`outputs/li_baric_noc.csv`, sloj u pregledaču).
+LI je 12. 12. između 02:40:37 i 02:44:26 UTC (03:40–03:44 po lokalnom) zabeležio 5 bljeskova oko 8 km
+istočno-jugoistočno od fabrike; najjači je trajao 3 s (617 događaja). Te noći nije bilo druge LI aktivnosti
+bliže od 412 km (Jadran), pa to verovatno nije munja nego bljesak eksplozije ili požara. Odstupanje od ~8 km
+je reda veličine jednog LI piksela na ovoj geografskoj širini. Prve eksplozije su prijavljene nešto posle
+03:00 po lokalnom (02:00 UTC), pa prozor sada počinje u 01:30 UTC.
 
 ## Faza 3: FIRMS
 

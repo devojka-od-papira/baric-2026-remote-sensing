@@ -29,10 +29,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 LAT, LON = 44.6548, 20.2656  # FIRMS tačka 12. 12. 10:34 UTC
-START = datetime(2026, 12, 12, 2, 30, tzinfo=timezone.utc)
+# Prve eksplozije: "nešto posle 03:00 po lokalnom" (02:00 UTC); uzimamo i pola sata pre
+START = datetime(2026, 12, 12, 1, 30, tzinfo=timezone.utc)
 END = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
 DATA = Path("data/meteosat")
 OUT = Path("outputs")
+DOCS = Path("docs/data")
 COLLECTIONS = {
     "seviri": "EO:EUM:DAT:MSG:HRSEVIRI",  # MSG 0°, 15 min, native
     "fci": "EO:EUM:DAT:0662",             # MTG FCI L1c FDHSI 0°, 10 min
@@ -140,8 +142,7 @@ def _download(kind: str) -> None:
             with prod.open() as src, open(target, "wb") as dst:
                 while block := src.read(1 << 20):
                     dst.write(block)
-            if kind == "seviri":
-                print("  ", target.name)
+            print("  ", prod.sensing_start.strftime("%H:%M"), target.name[:60], flush=True)
         else:
             # FCI: celo telo diska je ~40 delova; uzimamo samo delove oko Bariča i TRAIL
             pdir = out / str(prod)
@@ -174,43 +175,66 @@ def scenes(kind: str):
 
 
 def analyze_li() -> None:
-    """Munje (MTG LI) u krugu od LI_RADIUS_KM oko Bariča tokom noći."""
+    """MTG LI bljeskovi u krugu od LI_RADIUS_KM oko Bariča i najbliža ostala aktivnost.
+
+    LI je optički senzor: beleži svaki jak bljesak sa vrha oblaka ili sa tla, pa
+    izolovan bljesak u noći bez oluje može biti eksplozija, a ne munja.
+    """
     import csv
     import io
+    import json
 
     import numpy as np
     import xarray as xr
 
-    rows = []
+    rows, far = [], None
     zips = sorted((DATA / "li").glob("*.zip"))
-    for z in zips:
+    if not zips:
+        raise SystemExit(f"Nema LI fajlova u {DATA / 'li'}; prvo: python -m baric.meteosat download li")
+    for k, z in enumerate(zips, 1):
+        n_before = len(rows)
         with zipfile.ZipFile(z) as zf:
             for name in zf.namelist():
                 if not name.endswith(".nc") or "TRAIL" in name.upper():
                     continue
                 ds = xr.open_dataset(io.BytesIO(zf.read(name)), engine="h5netcdf")
-                lat_v = next((v for v in ds.variables if v.lower() in ("latitude", "flash_latitude")), None)
-                lon_v = next((v for v in ds.variables if v.lower() in ("longitude", "flash_longitude")), None)
-                t_v = next((v for v in ds.variables if "flash_time" in v.lower() or v.lower() == "time"), None)
-                if lat_v is None or ds[lat_v].size == 0:
+                if ds["latitude"].size == 0:
                     continue
-                lat, lon = ds[lat_v].values.astype(float), ds[lon_v].values.astype(float)
+                lat, lon = ds["latitude"].values.astype(float), ds["longitude"].values.astype(float)
                 d = np.hypot((lat - LAT) * 111, (lon - LON) * 111 * math.cos(math.radians(LAT)))
+                t = ds["flash_time"].values
                 for i in np.nonzero(d <= LI_RADIUS_KM)[0]:
-                    rows.append({"vreme_utc": str(ds[t_v].values[i])[:19] if t_v else "",
-                                 "lat": round(lat[i], 4), "lon": round(lon[i], 4),
+                    rows.append({"vreme_utc": str(t[i])[:19],
+                                 "lat": round(float(lat[i]), 4), "lon": round(float(lon[i]), 4),
                                  "udaljenost_km": round(float(d[i]), 1),
-                                 "radijansa": float(ds["radiance"].values[i]) if "radiance" in ds else ""})
+                                 "radijansa": int(ds["radiance"].values[i]),
+                                 "trajanje_ms": int(ds["flash_duration"].values[i]),
+                                 "grupa": int(ds["number_of_groups"].values[i]),
+                                 "dogadjaja": int(ds["number_of_events"].values[i])})
+                out = np.nonzero(d > LI_RADIUS_KM)[0]
+                if out.size:
+                    j = out[np.argmin(d[out])]
+                    if far is None or d[j] < far[0]:
+                        far = (float(d[j]), str(t[j])[:19], float(lat[j]), float(lon[j]))
+        print(f"  [{k}/{len(zips)}] {z.name.split("_OPE_")[-1][8:12]} UTC: {len(rows) - n_before} u krugu", flush=True)
+    rows.sort(key=lambda r: r["vreme_utc"])
     OUT.mkdir(exist_ok=True)
     path = OUT / "li_baric_noc.csv"
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["vreme_utc", "lat", "lon", "udaljenost_km", "radijansa"])
+        w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["vreme_utc"])
         w.writeheader()
         w.writerows(rows)
-    print(f"{len(zips)} LI proizvoda {START:%H:%M}-{END:%H:%M} UTC; munja u krugu {LI_RADIUS_KM} km: {len(rows)}")
-    if rows:
-        print("najbliža:", min(rows, key=lambda r: r["udaljenost_km"]))
-    print("Izlaz:", path)
+    gj = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
+         "properties": r} for r in rows]}
+    (DOCS / "li_baric.geojson").write_text(json.dumps(gj, indent=1))
+    print(f"REZULTAT: {len(zips)} LI fajlova; bljeskova u krugu {LI_RADIUS_KM} km: {len(rows)}")
+    for r in rows:
+        print(f"  {r['vreme_utc']} UTC  {r['lat']}, {r['lon']}  {r['udaljenost_km']} km  "
+              f"radijansa {r['radijansa']}, {r['trajanje_ms']} ms")
+    if far:
+        print(f"Najbliži bljesak van kruga: {far[0]:.0f} km, {far[1]} UTC ({far[2]:.2f}, {far[3]:.2f})")
+    print("Izlaz:", path, "i", DOCS / "li_baric.geojson")
 
 
 def analyze(kind: str) -> None:

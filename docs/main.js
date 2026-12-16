@@ -10,11 +10,16 @@ const TEXT = {
     firms: "Žarišta požara FIRMS (VIIRS)",
     coh: "Pad koherencije, Sentinel-1 (7–13. 12., silazna putanja)",
     dnbr: "Promena NBR, Sentinel-2 (24. 11. → 13. 12.)",
+    li: "Optički bljeskovi MTG LI (12. 12, 02:40–02:44 UTC)",
     osm: "Podloga OpenStreetMap",
     globe: "Globus",
     baric: "Barič",
     firmsPopup: (p) => `${p.acq_date}, ${p.acq_time.slice(0, 2)}:${p.acq_time.slice(2)} UTC, satelit ${p.satellite}<br>` +
                        `FRP ${p.frp} MW, pouzdanost: ${({ high: "visoka", nominal: "nominalna", low: "niska" })[p.confidence] ?? p.confidence}`,
+    liPopup: (p) => `${p.vreme_utc.slice(11)} UTC (${p.vreme_utc.slice(11, 13) * 1 + 1}${p.vreme_utc.slice(13, 16)} po lokalnom), ` +
+                    `trajanje ${p.trajanje_ms} ms, radijansa ${p.radijansa} mW/m²/sr<br>` +
+                    `Meteosat-12 Lightning Imager beleži svaki jak bljesak. Najbliža druga aktivnost te noći bila je 412 km dalje, ` +
+                    `pa je ovo verovatno bljesak eksplozije, a ne munja. Položaj je tačan samo na ~1 piksel LI (nekoliko km).`,
   },
   en: {
     title: "Barič, 12 December 2026",
@@ -23,15 +28,21 @@ const TEXT = {
     firms: "FIRMS fire hotspots (VIIRS)",
     coh: "Coherence loss, Sentinel-1 (7–13 Dec, descending track)",
     dnbr: "NBR change, Sentinel-2 (24 Nov → 13 Dec)",
+    li: "MTG LI optical flashes (12 Dec, 02:40–02:44 UTC)",
     osm: "OpenStreetMap basemap",
     globe: "Globe",
     baric: "Barič",
     firmsPopup: (p) => `${p.acq_date}, ${p.acq_time.slice(0, 2)}:${p.acq_time.slice(2)} UTC, satellite ${p.satellite}<br>` +
                        `FRP ${p.frp} MW, confidence: ${p.confidence}`,
+    liPopup: (p) => `${p.vreme_utc.slice(11)} UTC (${p.vreme_utc.slice(11, 13) * 1 + 1}${p.vreme_utc.slice(13, 16)} local), ` +
+                    `duration ${p.trajanje_ms} ms, radiance ${p.radijansa} mW/m²/sr<br>` +
+                    `The Meteosat-12 Lightning Imager records any bright flash. The nearest other activity that night was 412 km away, ` +
+                    `so this is probably the explosion's flash rather than lightning. Position is accurate only to about one LI pixel (a few km).`,
   },
 };
 let lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("baric-lang") || "sr";
 const firmsEntities = [];
+const liEntities = [];
 function setLang(l) {
   lang = TEXT[l] ? l : "sr";
   localStorage.setItem("baric-lang", lang);
@@ -39,6 +50,7 @@ function setLang(l) {
   document.title = lang === "sr" ? "Barič 2026: šta su sateliti videli" : "Barič 2026: what the satellites saw";
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = TEXT[lang][el.dataset.i18n];
   for (const b of document.querySelectorAll("#lang button")) b.classList.toggle("on", b.dataset.lang === lang);
+  for (const e of liEntities) e.description = TEXT[lang].liPopup(e.properties.getValue(Cesium.JulianDate.now()));
   for (const e of firmsEntities) e.description = TEXT[lang].firmsPopup(e.properties.getValue(Cesium.JulianDate.now()));
 }
 for (const b of document.querySelectorAll("#lang button")) b.onclick = () => setLang(b.dataset.lang);
@@ -91,6 +103,20 @@ const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { marker
     return ds;
   });
 
+// MTG LI (baric.meteosat analyze li): izolovani optički bljeskovi u noći eksplozije
+const li = Cesium.GeoJsonDataSource.load("data/li_baric.geojson").then((ds) => {
+  for (const e of ds.entities.values) {
+    e.billboard = undefined;
+    e.point = new Cesium.PointGraphics({ pixelSize: 10, color: Cesium.Color.fromCssColorString("#bf5af2"),
+                                         outlineColor: Cesium.Color.WHITE, outlineWidth: 1.5,
+                                         disableDepthTestDistance: Number.POSITIVE_INFINITY });
+    liEntities.push(e);
+    e.description = TEXT[lang].liPopup(e.properties.getValue(Cesium.JulianDate.now()));
+  }
+  viewer.dataSources.add(ds);
+  return ds;
+});
+
 // Pad koherencije Sentinel-1 (baric.coherence): crveno = jak pad (> 0,3)
 const coh = fetch("data/koherencija_pad_silazna.json").then((r) => r.json()).then(({ bounds }) => {
   const layer = viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
@@ -113,6 +139,7 @@ const dnbr = fetch("data/s2_dnbr.json").then((r) => r.json()).then(({ bounds }) 
 const bind = (id, fn) => document.getElementById(id).addEventListener("change", (ev) => fn(ev.target.checked));
 bind("layer-sats", (on) => sats.then((ds) => (ds.show = on)));
 bind("layer-firms", (on) => firms.then((ds) => (ds.show = on)));
+bind("layer-li", (on) => li.then((ds) => (ds.show = on)));
 bind("layer-coh", (on) => coh.then((l) => (l.show = on)));
 bind("layer-dnbr", (on) => dnbr.then((l) => (l.show = on)));
 bind("layer-osm", (on) => (osm.show = on));

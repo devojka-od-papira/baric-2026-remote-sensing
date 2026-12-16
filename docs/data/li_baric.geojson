@@ -1,0 +1,105 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3688,
+     44.6256
+    ]
+   },
+   "properties": {
+    "vreme_utc": "2026-12-12T02:40:37",
+    "lat": 44.6256,
+    "lon": 20.3688,
+    "udaljenost_km": 8.8,
+    "radijansa": 5328,
+    "trajanje_ms": 3074,
+    "grupa": 243,
+    "dogadjaja": 617
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3634,
+     44.6175
+    ]
+   },
+   "properties": {
+    "vreme_utc": "2026-12-12T02:40:40",
+    "lat": 44.6175,
+    "lon": 20.3634,
+    "udaljenost_km": 8.8,
+    "radijansa": 7,
+    "trajanje_ms": 108,
+    "grupa": 3,
+    "dogadjaja": 3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.358,
+     44.6202
+    ]
+   },
+   "properties": {
+    "vreme_utc": "2026-12-12T02:42:20",
+    "lat": 44.6202,
+    "lon": 20.358,
+    "udaljenost_km": 8.2,
+    "radijansa": 528,
+    "trajanje_ms": 18,
+    "grupa": 18,
+    "dogadjaja": 89
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3634,
+     44.6229
+    ]
+   },
+   "properties": {
+    "vreme_utc": "2026-12-12T02:44:22",
+    "lat": 44.6229,
+    "lon": 20.3634,
+    "udaljenost_km": 8.5,
+    "radijansa": 413,
+    "trajanje_ms": 3033,
+    "grupa": 73,
+    "dogadjaja": 79
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3661,
+     44.6202
+    ]
+   },
+   "properties": {
+    "vreme_utc": "2026-12-12T02:44:26",
+    "lat": 44.6202,
+    "lon": 20.3661,
+    "udaljenost_km": 8.8,
+    "radijansa": 15,
+    "trajanje_ms": 593,
+    "grupa": 5,
+    "dogadjaja": 5
+   }
+  }
+ ]
+}
