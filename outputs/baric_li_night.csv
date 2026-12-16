@@ -1,4 +1,4 @@
-vreme_utc,lat,lon,udaljenost_km,radijansa,trajanje_ms,grupa,dogadjaja
+time_utc,lat,lon,distance_km,radiance,duration_ms,groups,events
 2026-12-12T02:40:37,44.6256,20.3688,8.8,5328,3074,243,617
 2026-12-12T02:40:40,44.6175,20.3634,8.8,7,108,3,3
 2026-12-12T02:42:20,44.6202,20.358,8.2,528,18,18,89

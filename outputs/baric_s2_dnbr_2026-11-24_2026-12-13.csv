@@ -1,11 +1,11 @@
-zona,dNBR_srednje,dNBR_p90,udeo_maskiran
-krug 300 m oko FIRMS,0.124,0.247,0.04
-prsten 1-3 km,0.045,0.113,0.08
-SCL 2026-11-24: bez podataka,,,0.0
-SCL 2026-11-24: senka oblaka,,,0.0
-SCL 2026-11-24: voda,,,0.052
-SCL 2026-11-24: oblak,,,0.0
-SCL 2026-11-24: oblak,,,0.0
-SCL 2026-11-24: cirus,,,0.0
-SCL 2026-11-24: sneg,,,0.0
-"max dNBR u 1 km: 44.65575 N, 20.26324 E",0.982,,1345 px > 0.27 (~67851 m²)
+zone,dnbr_mean,dnbr_p90,masked_fraction
+300 m circle around FIRMS,0.124,0.247,0.04
+1-3 km ring,0.045,0.113,0.08
+SCL 2026-11-24: no data,,,0.0
+SCL 2026-11-24: cloud shadow,,,0.0
+SCL 2026-11-24: water,,,0.052
+SCL 2026-11-24: cloud (medium probability),,,0.0
+SCL 2026-11-24: cloud (high probability),,,0.0
+SCL 2026-11-24: cirrus,,,0.0
+SCL 2026-11-24: snow,,,0.0
+"max dNBR within 1 km: 44.65575 N, 20.26324 E",0.982,,1345 px > 0.27 (~67851 m²)
