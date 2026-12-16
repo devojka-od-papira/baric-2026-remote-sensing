@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "baric"
 version = "0.1.0"
 description = "Open remote sensing analysis of the December 2026 Barič explosion (Serbia)"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["orbit-explorer", "numpy", "pandas", "matplotlib", "sgp4>=2.27"]
 

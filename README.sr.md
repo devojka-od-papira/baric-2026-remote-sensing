@@ -58,8 +58,12 @@ NASA Earthdata token za ASF HyP3 se unosi interaktivno pri pokretanju.
 
 ### 1. Preleti satelita
 
+`orbit_explorer` za sada čita `data/inputs/` relativno od radnog direktorijuma, pa
+se ovaj korak pokreće iz korena projekta satellite-orbit-explorer:
+
 ```bash
-python -m baric.passes archive/gp/2026-12-13T0354Z outputs/
+cd ../satellite-orbit-explorer
+python -m baric.passes ../baric-2026-remote-sensing/archive/gp/2026-12-13T0354Z ../baric-2026-remote-sensing/outputs/
 ```
 
 Propagira zamrznute GP elemente (snimak od 13. 12. 2026, vidi `retrieved_utc.txt`)

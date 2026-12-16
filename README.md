@@ -58,8 +58,12 @@ The NASA Earthdata token for ASF HyP3 is requested interactively at runtime.
 
 ### 1. Satellite passes
 
+`orbit_explorer` currently reads `data/inputs/` relative to the working directory,
+so this step is run from the satellite-orbit-explorer root:
+
 ```bash
-python -m baric.passes archive/gp/2026-12-13T0354Z outputs/
+cd ../satellite-orbit-explorer
+python -m baric.passes ../baric-2026-remote-sensing/archive/gp/2026-12-13T0354Z ../baric-2026-remote-sensing/outputs/
 ```
 
 Propagates frozen GP elements (snapshot of 13 Dec 2026, see `retrieved_utc.txt`) for Sentinel-1/2,
