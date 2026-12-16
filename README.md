@@ -34,7 +34,9 @@ Kod: MIT. Podaci: po licenci izvora (CelesTrak, EUMETSAT, NASA FIRMS, Copernicus
 LI je 12. 12. između 02:40:37 i 02:44:26 UTC (03:40–03:44 po lokalnom) zabeležio 5 bljeskova oko 8 km
 istočno-jugoistočno od fabrike; najjači je trajao 3 s (617 događaja). Te noći nije bilo druge LI aktivnosti
 bliže od 412 km (Jadran), pa to verovatno nije munja nego bljesak eksplozije ili požara. Odstupanje od ~8 km
-je reda veličine jednog LI piksela na ovoj geografskoj širini. Prve eksplozije su prijavljene nešto posle
+je reda veličine jednog LI piksela na ovoj geografskoj širini (~8 km). Paralaksa to ne objašnjava:
+kad bi LI tačku smeštao na visinu oblaka, a izvor je na tlu, ispravka bi je pomerila ka severoistoku
+(od satelita na 0° E), dakle još dalje od fabrike (11 km za 5 km visine). Prve eksplozije su prijavljene nešto posle
 03:00 po lokalnom (02:00 UTC), pa prozor sada počinje u 01:30 UTC.
 
 ## Faza 3: FIRMS
