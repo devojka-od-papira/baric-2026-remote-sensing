@@ -13,6 +13,7 @@ fajla .env (koji je u .gitignore i nikad ne ide na GitHub):
 
     pip install -e ".[eo]"   # eumdac, satpy, pyresample, pyproj, matplotlib
     python -m baric.meteosat collections          # provera pristupa i ID-jeva
+    python -m baric.meteosat diagnose             # ako preuzimanje vraća 403
     python -m baric.meteosat download seviri      # 02:30-05:30 UTC, ~13 fajlova
     python -m baric.meteosat download fci         # samo deo diska oko Bariča
     python -m baric.meteosat analyze seviri       # kriva BT i animacija u outputs/
@@ -61,6 +62,31 @@ def list_collections() -> None:
         t = str(c.title)
         if any(k in t for k in ("SEVIRI", "FCI", "Lightning", "LI ")):
             print(c, "|", t)
+
+
+def diagnose() -> None:
+    """Gde tačno puca preuzimanje: verzija, URL, preusmerenja, i da li je 403 po kolekciji."""
+    import eumdac
+    import requests
+    ds = datastore()
+    print("eumdac", eumdac.__version__)
+    print("download osnova:", ds.urls.get("datastore", "download"))
+    print("EUMDAC_* promenljive:", sorted(k for k in os.environ if k.startswith("EUMDAC")) or "nema")
+    print("~/.eumdac postoji:", (Path.home() / ".eumdac").exists())
+    tests = dict(COLLECTIONS, li="EO:EUM:DAT:0691", rss="EO:EUM:DAT:MSG:MSG15-RSS")
+    for name, cid in tests.items():
+        try:
+            prod = next(iter(ds.get_collection(cid).search(dtstart=START, dtend=END)))
+        except StopIteration:
+            print(f"{name}: nema proizvoda u prozoru")
+            continue
+        url = ds.urls.get("datastore", "download product", vars={"collection_id": cid, "product_id": str(prod)})
+        r = requests.get(url, auth=ds.token.auth, stream=True, allow_redirects=True, timeout=60)
+        hops = " -> ".join(f"{h.status_code} {h.url.split('/data/')[-1][:40]}" for h in r.history)
+        print(f"{name}: {r.status_code} {r.reason}  {('preusmerenja: ' + hops) if hops else ''}")
+        if r.status_code >= 400:
+            print("   server kaže:", r.text[:300].replace("\n", " "))
+        r.close()
 
 
 def fci_chunks(lat: float = LAT, lon: float = LON, n_chunks: int = 40, lines: int = 5568) -> list[int]:
@@ -213,5 +239,6 @@ def analyze(kind: str) -> None:
 if __name__ == "__main__":
     cmd = sys.argv[1]
     kind = sys.argv[2] if len(sys.argv) > 2 else "seviri"
-    {"collections": lambda: list_collections(), "download": lambda: download(kind),
+    {"collections": lambda: list_collections(), "diagnose": lambda: diagnose(),
+     "download": lambda: download(kind),
      "analyze": lambda: analyze(kind)}[cmd]()
