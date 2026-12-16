@@ -48,9 +48,21 @@ const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { marker
     return ds;
   });
 
+// Pad koherencije Sentinel-1 (baric.coherence): crveno = jak pad (> 0,3)
+const coh = fetch("data/koherencija_pad_silazna.json").then((r) => r.json()).then(({ bounds }) => {
+  const layer = viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
+    url: "data/koherencija_pad_silazna.png",
+    rectangle: Cesium.Rectangle.fromDegrees(...bounds),
+    tileWidth: 256, tileHeight: 256,
+  }));
+  layer.show = false;
+  return layer;
+});
+
 const bind = (id, fn) => document.getElementById(id).addEventListener("change", (ev) => fn(ev.target.checked));
 bind("layer-sats", (on) => sats.then((ds) => (ds.show = on)));
 bind("layer-firms", (on) => firms.then((ds) => (ds.show = on)));
+bind("layer-coh", (on) => coh.then((l) => (l.show = on)));
 bind("layer-osm", (on) => (osm.show = on));
 document.getElementById("go-baric").onclick = flyBaric;
 document.getElementById("go-globe").onclick = flyGlobe;

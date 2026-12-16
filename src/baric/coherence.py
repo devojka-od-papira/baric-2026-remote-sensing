@@ -46,6 +46,31 @@ def masks(shape: tuple[int, int], px_m: float = 40.0):
     return r <= 300, (r >= 2000) & (r <= 5000)
 
 
+def overlay(pre_f: str, co_f: str, x: float, y: float, png: Path) -> list[float]:
+    """Pad koherencije kao providna PNG slika u EPSG:4326 za CesiumJS.
+    Vraća [zapad, jug, istok, sever] u stepenima."""
+    from rasterio.transform import from_origin
+    from rasterio.warp import Resampling, calculate_default_transform, reproject
+
+    with rasterio.open(pre_f) as ds:
+        src_crs = ds.crs
+    pre, _ = crop(pre_f, x, y)
+    co, _ = crop(co_f, x, y)
+    drop = np.nan_to_num(pre - co, nan=-9)
+    src_t = from_origin(x - HALF_M, y + HALF_M, 40, 40)
+    h, w = drop.shape
+    dst_t, dw, dh = calculate_default_transform(src_crs, "EPSG:4326", w, h,
+                                                x - HALF_M, y - HALF_M, x + HALF_M, y + HALF_M)
+    dst = np.full((dh, dw), -9, np.float32)
+    reproject(drop, dst, src_transform=src_t, src_crs=src_crs, dst_transform=dst_t,
+              dst_crs="EPSG:4326", resampling=Resampling.nearest, src_nodata=-9, dst_nodata=-9)
+    rgba = plt.get_cmap("RdBu_r")(np.clip((dst + 0.6) / 1.2, 0, 1))
+    rgba[..., 3] = np.where(dst > 0.3, 0.75, 0)  # samo jak pad, ostalo providno
+    plt.imsave(png, rgba)
+    west, north = dst_t.c, dst_t.f
+    return [west, north + dst_t.e * dh, west + dst_t.a * dw, north]
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     corr_dir, out = Path(argv[0]), Path(argv[1])
@@ -82,6 +107,12 @@ def main(argv: list[str] | None = None) -> None:
             if col == 0:
                 ax.set_ylabel("km sever")
             fig.colorbar(im, ax=ax, shrink=0.8)
+    pre_f = next(f for f in files if PAIRS["silazna 153"][0] in f)
+    co_f = next(f for f in files if PAIRS["silazna 153"][1] in f)
+    docs = out.parent / "docs" / "data"
+    if docs.is_dir():
+        bounds = overlay(pre_f, co_f, x, y, docs / "koherencija_pad_silazna.png")
+        (docs / "koherencija_pad_silazna.json").write_text(json.dumps({"bounds": bounds}))
     fig.suptitle("Barič: Sentinel-1 koherencija (VV, 40 m, ASF HyP3). Krug: FIRMS tačka 12. 12. 10:34 UTC",
                  fontsize=11)
     fig.savefig(out / "koherencija_baric.png", dpi=130)

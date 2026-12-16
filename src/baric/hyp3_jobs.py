@@ -7,6 +7,7 @@ na tlu (rušenje, izgorele površine, nasip).
     pip install hyp3_sdk
     # Earthdata token: urs.earthdata.nasa.gov -> Generate Token; skripta ga traži pri pokretanju
     python -m baric.hyp3_jobs submit      # pošalje poslove (besplatni krediti)
+    python -m baric.hyp3_jobs rtc         # amplituda pre/posle (RTC 10 m)
     python -m baric.hyp3_jobs download    # preuzme gotove u data/hyp3/
 
 Scenski parovi su iz ASF pretrage (archive/catalog/). Prelet posle događaja
@@ -31,6 +32,27 @@ PAIRS = {
     "asc_co": ("S1D_IW_SLC__1SDV_20261208T163300_20261208T163328_005816_00B338_60B4",
                "S1C_IW_SLC__1SDV_20261214T163238_20261214T163305_010773_015909_FA66"),
 }
+
+
+# Amplituda (RTC, 10 m): INSAR proizvodi daju amplitudu samo prve scene para,
+# a ona je kod oba para pre događaja. Za "pre/posle" amplitudu treba RTC
+# za scenu pre i scenu posle, na istoj putanji.
+RTC_SCENES = {
+    "desc_7dec": "S1D_IW_SLC__1SDV_20261207T044543_20261207T044610_005794_00B275_D05E",
+    "desc_13dec": "S1C_IW_SLC__1SDV_20261213T044536_20261213T044603_010751_015849_9889",
+    "asc_8dec": "S1D_IW_SLC__1SDV_20261208T163300_20261208T163328_005816_00B338_60B4",
+    "asc_14dec": "S1C_IW_SLC__1SDV_20261214T163238_20261214T163305_010773_015909_FA66",
+}
+
+
+def submit_rtc() -> None:
+    import hyp3_sdk
+    hyp3 = hyp3_sdk.HyP3(prompt="token")
+    batch = hyp3_sdk.Batch()
+    for name, granule in RTC_SCENES.items():
+        batch += hyp3.submit_rtc_job(granule, name=f"{PROJECT}-rtc-{name}", resolution=10,
+                                     radiometry="gamma0", scale="decibel", speckle_filter=True)
+    print(batch)
 
 
 def search_post_event() -> None:
@@ -67,4 +89,5 @@ def download(out: Path = Path("data/hyp3")) -> None:
 
 
 if __name__ == "__main__":
-    {"submit": submit, "download": download, "search": search_post_event}[sys.argv[1]]()
+    {"submit": submit, "rtc": submit_rtc, "download": download,
+     "search": search_post_event}[sys.argv[1]]()
