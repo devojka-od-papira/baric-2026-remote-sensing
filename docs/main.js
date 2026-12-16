@@ -1,6 +1,49 @@
 // Barič 2026: CesiumJS pregledač. Bez Cesium ion naloga: podloga je ugrađena
 // NaturalEarthII, a OSM je opcioni sloj za približavanje. Copernicus DEM i
 // OSM zgrade dolaze u sledećem koraku (Faza 5).
+// Natpisi na dva jezika; izbor se pamti, a može i ?lang=en u adresi
+const TEXT = {
+  sr: {
+    title: "Barič, 12. decembar 2026.",
+    subtitle: "Koji su sateliti posmatrali Barič od 12. do 20. decembra i šta su videli.",
+    sats: "Sateliti i preleti",
+    firms: "Žarišta požara FIRMS (VIIRS)",
+    coh: "Pad koherencije, Sentinel-1 (7–13. 12., silazna putanja)",
+    dnbr: "Promena NBR, Sentinel-2 (24. 11. → 13. 12.)",
+    osm: "Podloga OpenStreetMap",
+    globe: "Globus",
+    baric: "Barič",
+    firmsPopup: (p) => `${p.acq_date}, ${p.acq_time.slice(0, 2)}:${p.acq_time.slice(2)} UTC, satelit ${p.satellite}<br>` +
+                       `FRP ${p.frp} MW, pouzdanost: ${({ high: "visoka", nominal: "nominalna", low: "niska" })[p.confidence] ?? p.confidence}`,
+  },
+  en: {
+    title: "Barič, 12 December 2026",
+    subtitle: "Which satellites watched Barič from 12 to 20 December, and what they saw.",
+    sats: "Satellites and passes",
+    firms: "FIRMS fire hotspots (VIIRS)",
+    coh: "Coherence loss, Sentinel-1 (7–13 Dec, descending track)",
+    dnbr: "NBR change, Sentinel-2 (24 Nov → 13 Dec)",
+    osm: "OpenStreetMap basemap",
+    globe: "Globe",
+    baric: "Barič",
+    firmsPopup: (p) => `${p.acq_date}, ${p.acq_time.slice(0, 2)}:${p.acq_time.slice(2)} UTC, satellite ${p.satellite}<br>` +
+                       `FRP ${p.frp} MW, confidence: ${p.confidence}`,
+  },
+};
+let lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("baric-lang") || "sr";
+const firmsEntities = [];
+function setLang(l) {
+  lang = TEXT[l] ? l : "sr";
+  localStorage.setItem("baric-lang", lang);
+  document.documentElement.lang = lang;
+  document.title = lang === "sr" ? "Barič 2026: šta su sateliti videli" : "Barič 2026: what the satellites saw";
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = TEXT[lang][el.dataset.i18n];
+  for (const b of document.querySelectorAll("#lang button")) b.classList.toggle("on", b.dataset.lang === lang);
+  for (const e of firmsEntities) e.description = TEXT[lang].firmsPopup(e.properties.getValue(Cesium.JulianDate.now()));
+}
+for (const b of document.querySelectorAll("#lang button")) b.onclick = () => setLang(b.dataset.lang);
+setLang(lang);
+
 const BARIC = Cesium.Cartesian3.fromDegrees(20.25, 44.65);
 
 const viewer = new Cesium.Viewer("globe", {
@@ -41,8 +84,8 @@ const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { marker
       e.point = new Cesium.PointGraphics({ pixelSize: 12, color: Cesium.Color.ORANGERED,
                                            outlineColor: Cesium.Color.YELLOW, outlineWidth: 2,
                                            disableDepthTestDistance: Number.POSITIVE_INFINITY });
-      e.description = `${p.acq_date} ${p.acq_time} UTC, satelit ${p.satellite}<br>` +
-                      `FRP ${p.frp} MW, pouzdanost ${p.confidence}`;
+      firmsEntities.push(e);
+      e.description = TEXT[lang].firmsPopup(p.getValue(Cesium.JulianDate.now()));
     }
     viewer.dataSources.add(ds);
     return ds;

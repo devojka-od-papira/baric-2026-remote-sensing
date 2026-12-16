@@ -184,10 +184,11 @@ def to_czml(df: pd.DataFrame, data: dict, sample_every: int = 6) -> list[dict]:
         samples = np.column_stack([t, pos]).ravel().tolist()
         sat_passes = df[(df.satelit == name) & df["barič_u_traci"]]
         desc = "<br>".join(f"{r.vreme_lokalno} ({r.vreme_utc} UTC), {r.udaljenost_od_nadira_km} km"
-                           for r in sat_passes.itertuples()) or "Barič nije u traci"
+                           for r in sat_passes.itertuples()) or "Barič nije bio u traci snimanja / Barič was not in the swath"
         doc.append({
             "id": name, "name": name, "availability": interval,
-            "description": f"<b>{name}</b><br>Snimanja Bariča:<br>{desc}",
+            "description": f"<b>{name}</b><br>Kada je Barič bio u traci snimanja (lokalno, UTC, udaljenost od nadira) / "
+                           f"When Barič was in the swath (local, UTC, distance from nadir):<br>{desc}",
             "position": {"epoch": iso(START), "referenceFrame": "FIXED",
                          "interpolationAlgorithm": "LAGRANGE", "interpolationDegree": 5,
                          "cartesian": samples},

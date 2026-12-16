@@ -13,19 +13,23 @@
     #panel h1 { font-size: 16px; margin: 0 0 6px; }
     #panel label { display: block; margin-top: 4px; }
     #panel button { margin: 8px 6px 0 0; }
+    #lang { float: right; margin: -4px -4px 0 8px; }
+    #lang button { margin: 0 0 0 4px; padding: 1px 6px; font-size: 12px; }
+    #lang button.on { font-weight: 700; outline: 2px solid #7cf; }
   </style>
 </head>
 <body>
   <div id="globe"></div>
   <div id="panel">
-    <h1>Barič, 12. decembar 2026.</h1>
-    <div>Ko je gledao Barič od 12. do 20. decembra, i šta je video.</div>
-    <label><input type="checkbox" id="layer-sats" checked> Sateliti i preleti</label>
-    <label><input type="checkbox" id="layer-firms" checked> FIRMS žarišta (VIIRS)</label>
-    <label><input type="checkbox" id="layer-coh"> Pad koherencije S1 (7–13. 12, silazna)</label>
-    <label><input type="checkbox" id="layer-dnbr" checked> Sentinel-2 dNBR (24. 11. → 13. 12.)</label>
-    <label><input type="checkbox" id="layer-osm"> OpenStreetMap podloga</label>
-    <button id="go-globe">Globus</button><button id="go-baric">Barič</button>
+    <div id="lang"><button data-lang="sr">SR</button><button data-lang="en">EN</button></div>
+    <h1 data-i18n="title"></h1>
+    <div data-i18n="subtitle"></div>
+    <label><input type="checkbox" id="layer-sats" checked> <span data-i18n="sats"></span></label>
+    <label><input type="checkbox" id="layer-firms" checked> <span data-i18n="firms"></span></label>
+    <label><input type="checkbox" id="layer-coh"> <span data-i18n="coh"></span></label>
+    <label><input type="checkbox" id="layer-dnbr" checked> <span data-i18n="dnbr"></span></label>
+    <label><input type="checkbox" id="layer-osm"> <span data-i18n="osm"></span></label>
+    <button id="go-globe" data-i18n="globe"></button><button id="go-baric" data-i18n="baric"></button>
   </div>
   <script src="main.js"></script>
 </body>
