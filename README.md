@@ -44,7 +44,7 @@ Katalozi su u `archive/catalog/` (ASF za Sentinel-1 SLC, Copernicus Data Space z
 | Sentinel-1 silazna 153 | S1C 1. 12, S1D 7. 12. u 04:45 UTC | S1C 13. 12. u 04:45 UTC (u katalogu, par `desc_co` spreman) |
 | Sentinel-1 uzlazna 175 | S1C 2. 12, S1D 8. 12. u 16:32 UTC | S1C 14. 12. u 16:32 UTC (u katalogu, par `asc_co` spreman) |
 
-Koherencija: `python -m baric.hyp3_jobs submit` (traži Earthdata token pri pokretanju).
+Koherencija: `PYTHONPATH=src python -m baric.hyp3_jobs submit`, pa `download`, zatim `PYTHONPATH=src python -m baric.coherence data/hyp3/corr outputs/` (`outputs/koherencija_baric.png`). Prvi rezultat: koherencija je 7-14. 12. pala na celom isečku (verovatno vreme ili tlo), na lokaciji nešto više nego u okolini; to samo nije dokaz štete.
 
 ## Faza 5: 3D
 
