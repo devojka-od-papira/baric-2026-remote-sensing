@@ -82,9 +82,11 @@ const osm = viewer.imageryLayers.addImageryProvider(
 );
 osm.show = false;
 
+// Kadar obuhvata i fabriku i LI bljeskove (~8,6 km istočno-jugoistočno) sa krugom od 8 km
 const flyBaric = () =>
-  viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.31, 44.56, 14000),
-                        orientation: { pitch: Cesium.Math.toRadians(-55) } });
+  viewer.camera.flyToBoundingSphere(
+    new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(20.315, 44.637), 8500),
+    { offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-60), 0) });
 const flyGlobe = () =>
   viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.25, 44.65, 2.2e7) });
 
