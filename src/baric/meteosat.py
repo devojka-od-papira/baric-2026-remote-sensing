@@ -17,6 +17,8 @@ fajla .env (koji je u .gitignore i nikad ne ide na GitHub):
     python -m baric.meteosat download seviri      # 02:30-05:30 UTC, ~13 fajlova
     python -m baric.meteosat download fci         # samo deo diska oko Bariča
     python -m baric.meteosat analyze seviri       # kriva BT i animacija u outputs/
+    python -m baric.meteosat download li          # MTG munje (LI) za istu noć
+    python -m baric.meteosat analyze li           # munje u krugu 100 km od Bariča
 """
 
 import math
@@ -34,7 +36,9 @@ OUT = Path("outputs")
 COLLECTIONS = {
     "seviri": "EO:EUM:DAT:MSG:HRSEVIRI",  # MSG 0°, 15 min, native
     "fci": "EO:EUM:DAT:0662",             # MTG FCI L1c FDHSI 0°, 10 min
+    "li": "EO:EUM:DAT:0691",              # MTG LI L2 Lightning Flashes
 }
+LI_RADIUS_KM = 100
 BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat isečak za slike
 
 
@@ -129,14 +133,15 @@ def _download(kind: str) -> None:
     print(f"{kind}: {len(products)} proizvoda {START:%H:%M}-{END:%H:%M} UTC")
     chunks = fci_chunks() if kind == "fci" else None
     for prod in sorted(products, key=lambda p: p.sensing_start):
-        if kind == "seviri":
+        if kind in ("seviri", "li"):
             target = out / f"{prod}.zip"
             if target.exists():
                 continue
             with prod.open() as src, open(target, "wb") as dst:
                 while block := src.read(1 << 20):
                     dst.write(block)
-            print("  ", target.name)
+            if kind == "seviri":
+                print("  ", target.name)
         else:
             # FCI: celo telo diska je ~40 delova; uzimamo samo delove oko Bariča i TRAIL
             pdir = out / str(prod)
@@ -168,7 +173,49 @@ def scenes(kind: str):
             yield Scene(reader="fci_l1c_nc", filenames=[str(f) for f in d.glob("*.nc")]), ("ir_38", "ir_105")
 
 
+def analyze_li() -> None:
+    """Munje (MTG LI) u krugu od LI_RADIUS_KM oko Bariča tokom noći."""
+    import csv
+    import io
+
+    import numpy as np
+    import xarray as xr
+
+    rows = []
+    zips = sorted((DATA / "li").glob("*.zip"))
+    for z in zips:
+        with zipfile.ZipFile(z) as zf:
+            for name in zf.namelist():
+                if not name.endswith(".nc") or "TRAIL" in name.upper():
+                    continue
+                ds = xr.open_dataset(io.BytesIO(zf.read(name)), engine="h5netcdf")
+                lat_v = next((v for v in ds.variables if v.lower() in ("latitude", "flash_latitude")), None)
+                lon_v = next((v for v in ds.variables if v.lower() in ("longitude", "flash_longitude")), None)
+                t_v = next((v for v in ds.variables if "flash_time" in v.lower() or v.lower() == "time"), None)
+                if lat_v is None or ds[lat_v].size == 0:
+                    continue
+                lat, lon = ds[lat_v].values.astype(float), ds[lon_v].values.astype(float)
+                d = np.hypot((lat - LAT) * 111, (lon - LON) * 111 * math.cos(math.radians(LAT)))
+                for i in np.nonzero(d <= LI_RADIUS_KM)[0]:
+                    rows.append({"vreme_utc": str(ds[t_v].values[i])[:19] if t_v else "",
+                                 "lat": round(lat[i], 4), "lon": round(lon[i], 4),
+                                 "udaljenost_km": round(float(d[i]), 1),
+                                 "radijansa": float(ds["radiance"].values[i]) if "radiance" in ds else ""})
+    OUT.mkdir(exist_ok=True)
+    path = OUT / "li_baric_noc.csv"
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["vreme_utc", "lat", "lon", "udaljenost_km", "radijansa"])
+        w.writeheader()
+        w.writerows(rows)
+    print(f"{len(zips)} LI proizvoda {START:%H:%M}-{END:%H:%M} UTC; munja u krugu {LI_RADIUS_KM} km: {len(rows)}")
+    if rows:
+        print("najbliža:", min(rows, key=lambda r: r["udaljenost_km"]))
+    print("Izlaz:", path)
+
+
 def analyze(kind: str) -> None:
+    if kind == "li":
+        return analyze_li()
     import csv
 
     import matplotlib.pyplot as plt

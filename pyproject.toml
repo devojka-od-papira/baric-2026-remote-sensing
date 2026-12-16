@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 dependencies = ["orbit-explorer", "numpy", "pandas", "matplotlib", "sgp4>=2.27"]
 
 [project.optional-dependencies]
-eo = ["satpy[seviri_l1b_native,fci_l1c_nc]", "eumdac", "rasterio", "pyresample", "pyproj", "matplotlib", "hyp3_sdk"]
+eo = ["satpy[seviri_l1b_native,fci_l1c_nc]", "eumdac", "rasterio", "pyresample", "pyproj", "matplotlib", "hyp3_sdk", "h5netcdf"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
