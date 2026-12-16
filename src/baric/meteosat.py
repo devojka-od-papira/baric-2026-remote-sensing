@@ -1,0 +1,317 @@
+"""The night of the event from geostationary orbit (EUMETSAT).
+
+SEVIRI (Meteosat, 15 min, 3 km) and FCI (MTG-I1, 10 min, 1-2 km): the 3.9 µm
+channel is sensitive to fire radiative emission, 10.8 µm serves as background.
+For every scan the brightness temperature (BT) is extracted at Barič and in the
+surrounding ring, giving a time series and an animated subset.
+MTG LI (Lightning Imager) flashes are extracted within LI_RADIUS_KM of Barič.
+
+Access: EUMETSAT Data Store. Credentials are read from the environment or from
+a local .env file (git-ignored, never committed):
+
+    EUMETSAT_CONSUMER_KEY=...
+    EUMETSAT_CONSUMER_SECRET=...
+
+    pip install -e ".[eo]"
+    python -m baric.meteosat collections          # check access and collection IDs
+    python -m baric.meteosat diagnose             # troubleshoot HTTP 403 on download
+    python -m baric.meteosat download seviri      # 01:30-05:30 UTC
+    python -m baric.meteosat download fci         # only the disk segments around Barič
+    python -m baric.meteosat analyze seviri       # BT time series and animation in outputs/
+    python -m baric.meteosat download li          # MTG LI flashes for the same night
+    python -m baric.meteosat analyze li           # flashes within 100 km of Barič
+"""
+
+import math
+import os
+import sys
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+LAT, LON = 44.6548, 20.2656  # FIRMS detection, 12 Dec 10:34 UTC
+# First explosions were reported shortly after 03:00 local time (02:00 UTC); window starts 30 min earlier
+START = datetime(2026, 12, 12, 1, 30, tzinfo=timezone.utc)
+END = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
+DATA = Path("data/meteosat")
+OUT = Path("outputs")
+DOCS = Path("docs/data")
+COLLECTIONS = {
+    "seviri": "EO:EUM:DAT:MSG:HRSEVIRI",  # MSG 0°, 15 min, native
+    "fci": "EO:EUM:DAT:0662",             # MTG FCI L1c FDHSI 0°, 10 min
+    "li": "EO:EUM:DAT:0691",              # MTG LI L2 Lightning Flashes
+}
+LI_RADIUS_KM = 100
+BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat subset for figures
+
+
+def credentials() -> tuple[str, str]:
+    env = Path(".env")
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    try:
+        return os.environ["EUMETSAT_CONSUMER_KEY"], os.environ["EUMETSAT_CONSUMER_SECRET"]
+    except KeyError:
+        raise SystemExit("EUMETSAT_CONSUMER_KEY / EUMETSAT_CONSUMER_SECRET not found in .env or environment.")
+
+
+def datastore():
+    import eumdac
+    return eumdac.DataStore(eumdac.AccessToken(credentials()))
+
+
+def list_collections() -> None:
+    ds = datastore()
+    for c in ds.collections:
+        t = str(c.title)
+        if any(k in t for k in ("SEVIRI", "FCI", "Lightning", "LI ")):
+            print(c, "|", t)
+
+
+def diagnose() -> None:
+    """Locate download failures: library version, URL, redirects and per-collection HTTP status."""
+    import eumdac
+    import requests
+    ds = datastore()
+    print("eumdac", eumdac.__version__)
+    print("download base URL:", ds.urls.get("datastore", "download"))
+    print("EUMDAC_* variables:", sorted(k for k in os.environ if k.startswith("EUMDAC")) or "none")
+    print("~/.eumdac exists:", (Path.home() / ".eumdac").exists())
+    tests = dict(COLLECTIONS, li="EO:EUM:DAT:0691", rss="EO:EUM:DAT:MSG:MSG15-RSS")
+    for name, cid in tests.items():
+        try:
+            prod = next(iter(ds.get_collection(cid).search(dtstart=START, dtend=END)))
+        except StopIteration:
+            print(f"{name}: no products in the time window")
+            continue
+        url = ds.urls.get("datastore", "download product", vars={"collection_id": cid, "product_id": str(prod)})
+        r = requests.get(url, auth=ds.token.auth, stream=True, allow_redirects=True, timeout=60)
+        hops = " -> ".join(f"{h.status_code} {h.url.split('/data/')[-1][:40]}" for h in r.history)
+        print(f"{name}: {r.status_code} {r.reason}  {('redirects: ' + hops) if hops else ''}")
+        if r.status_code >= 400:
+            print("   server response:", r.text[:300].replace("\n", " "))
+        r.close()
+
+
+def fci_chunks(lat: float = LAT, lon: float = LON, n_chunks: int = 40, lines: int = 5568) -> list[int]:
+    """Which of the 40 FCI segments (south to north) covers Barič, plus its neighbours."""
+    from pyproj import Proj
+    h = 35_786_400.0
+    p = Proj(proj="geos", h=h, lon_0=0, sweep="y", ellps="WGS84")
+    _, y = p(lon, lat)
+    line_from_south = lines / 2 + y / (h * 5.58871e-5 * 1)  # ~2 km at nadir
+    c = math.ceil(line_from_south / (lines / n_chunks))
+    return [k for k in (c - 1, c, c + 1) if 1 <= k <= n_chunks]
+
+
+def _forbidden(exc: Exception) -> bool:
+    return "403" in str(exc) or "Unauthorised" in str(exc) or "Forbidden" in str(exc)
+
+
+FORBIDDEN_HELP = """
+EUMETSAT refuses the download (HTTP 403) although search works. The account most
+likely has no active licence for this data yet. Open https://user.eumetsat.int,
+accept the Data Licence / Terms and Conditions in your profile, wait a few minutes
+and run again. The API keys themselves are valid and do not need to change."""
+
+
+def download(kind: str) -> None:
+    try:
+        _download(kind)
+    except Exception as exc:  # e.g. eumdac.product.ProductError
+        if _forbidden(exc):
+            raise SystemExit(f"{exc}\n{FORBIDDEN_HELP}")
+        raise
+
+
+def _download(kind: str) -> None:
+    ds = datastore()
+    coll = ds.get_collection(COLLECTIONS[kind])
+    out = DATA / kind
+    out.mkdir(parents=True, exist_ok=True)
+    products = list(coll.search(dtstart=START, dtend=END))
+    print(f"{kind}: {len(products)} products {START:%H:%M}-{END:%H:%M} UTC")
+    chunks = fci_chunks() if kind == "fci" else None
+    for prod in sorted(products, key=lambda p: p.sensing_start):
+        if kind in ("seviri", "li"):
+            target = out / f"{prod}.zip"
+            if target.exists():
+                continue
+            with prod.open() as src, open(target, "wb") as dst:
+                while block := src.read(1 << 20):
+                    dst.write(block)
+            print("  ", prod.sensing_start.strftime("%H:%M"), target.name[:60], flush=True)
+        else:
+            # FCI: the full disk has 40 segments; keep only those around Barič plus the TRAIL file
+            pdir = out / str(prod)
+            pdir.mkdir(exist_ok=True)
+            for entry in prod.entries:
+                name = Path(entry).name
+                keep = "TRAIL" in name or any(f"_{k:04d}.nc" in name for k in chunks)
+                if not keep or (pdir / name).exists():
+                    continue
+                with prod.open(entry=entry) as src, open(pdir / name, "wb") as dst:
+                    while block := src.read(1 << 20):
+                        dst.write(block)
+            print("  ", pdir.name, sorted(p.name[-8:] for p in pdir.glob("*.nc")))
+
+
+def scenes(kind: str):
+    from satpy import Scene
+    base = DATA / kind
+    if kind == "seviri":
+        for z in sorted(base.glob("*.zip")):
+            nat = base / (z.stem + ".nat")
+            if not nat.exists():
+                with zipfile.ZipFile(z) as zf:
+                    name = next(n for n in zf.namelist() if n.endswith(".nat"))
+                    nat.write_bytes(zf.read(name))
+            yield Scene(reader="seviri_l1b_native", filenames=[str(nat)]), ("IR_039", "IR_108")
+    else:
+        for d in sorted(p for p in base.iterdir() if p.is_dir()):
+            yield Scene(reader="fci_l1c_nc", filenames=[str(f) for f in d.glob("*.nc")]), ("ir_38", "ir_105")
+
+
+def analyze_li() -> None:
+    """MTG LI flashes within LI_RADIUS_KM of Barič and the nearest activity outside it.
+
+    LI is an optical sensor that records any bright transient seen from orbit, so an
+    isolated flash on a night without thunderstorms may come from an explosion
+    rather than lightning.
+    """
+    import csv
+    import io
+    import json
+
+    import numpy as np
+    import xarray as xr
+
+    rows, far = [], None
+    zips = sorted((DATA / "li").glob("*.zip"))
+    if not zips:
+        raise SystemExit(f"No LI files in {DATA / 'li'}; run first: python -m baric.meteosat download li")
+    for k, z in enumerate(zips, 1):
+        n_before = len(rows)
+        with zipfile.ZipFile(z) as zf:
+            for name in zf.namelist():
+                if not name.endswith(".nc") or "TRAIL" in name.upper():
+                    continue
+                ds = xr.open_dataset(io.BytesIO(zf.read(name)), engine="h5netcdf")
+                if ds["latitude"].size == 0:
+                    continue
+                lat, lon = ds["latitude"].values.astype(float), ds["longitude"].values.astype(float)
+                d = np.hypot((lat - LAT) * 111, (lon - LON) * 111 * math.cos(math.radians(LAT)))
+                t = ds["flash_time"].values
+                for i in np.nonzero(d <= LI_RADIUS_KM)[0]:
+                    rows.append({"time_utc": str(t[i])[:19],
+                                 "lat": round(float(lat[i]), 4), "lon": round(float(lon[i]), 4),
+                                 "distance_km": round(float(d[i]), 1),
+                                 "radiance": int(ds["radiance"].values[i]),
+                                 "duration_ms": int(ds["flash_duration"].values[i]),
+                                 "groups": int(ds["number_of_groups"].values[i]),
+                                 "events": int(ds["number_of_events"].values[i])})
+                out = np.nonzero(d > LI_RADIUS_KM)[0]
+                if out.size:
+                    j = out[np.argmin(d[out])]
+                    if far is None or d[j] < far[0]:
+                        far = (float(d[j]), str(t[j])[:19], float(lat[j]), float(lon[j]))
+        print(f"  [{k}/{len(zips)}] {z.name.split('_OPE_')[-1][8:12]} UTC: {len(rows) - n_before} within radius", flush=True)
+    rows.sort(key=lambda r: r["time_utc"])
+    OUT.mkdir(exist_ok=True)
+    path = OUT / "baric_li_night.csv"
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["time_utc"])
+        w.writeheader()
+        w.writerows(rows)
+    gj = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
+         "properties": r} for r in rows]}
+    (DOCS / "li_baric.geojson").write_text(json.dumps(gj, indent=1))
+    print(f"RESULT: {len(zips)} LI files; flashes within {LI_RADIUS_KM} km: {len(rows)}")
+    for r in rows:
+        print(f"  {r['time_utc']} UTC  {r['lat']}, {r['lon']}  {r['distance_km']} km  "
+              f"radiance {r['radiance']}, {r['duration_ms']} ms")
+    if far:
+        print(f"Nearest flash outside the radius: {far[0]:.0f} km, {far[1]} UTC ({far[2]:.2f}, {far[3]:.2f})")
+    print("Output:", path, "and", DOCS / "li_baric.geojson")
+
+
+def analyze(kind: str) -> None:
+    if kind == "li":
+        return analyze_li()
+    import csv
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from pyresample import create_area_def
+
+    area = create_area_def("baric", "EPSG:4326", area_extent=BBOX,
+                           resolution=0.02 if kind == "seviri" else 0.01)
+    lons, lats = area.get_lonlats()
+    iy, ix = np.unravel_index(np.argmin((lats - LAT) ** 2 + (lons - LON) ** 2), lats.shape)
+    dist = np.hypot((lats - LAT) * 111, (lons - LON) * 111 * math.cos(math.radians(LAT)))
+    ring = (dist > 20) & (dist < 60)
+
+    rows, frames = [], []
+    for scn, (mir, tir) in scenes(kind):
+        scn.load([mir, tir])
+        loc = scn.resample(area, resampler="nearest", radius_of_influence=6000)
+        a39 = loc[mir].values.astype(float)
+        a108 = loc[tir].values.astype(float)
+        t = scn.start_time
+        win = a39[max(iy - 1, 0):iy + 2, max(ix - 1, 0):ix + 2]
+        rows.append({
+            "time_utc": f"{t:%H:%M}",
+            "bt39_baric_K": round(float(np.nanmax(win)), 2),
+            "bt39_background_K": round(float(np.nanmedian(a39[ring])), 2),
+            "bt39_anomaly_K": round(float(np.nanmax(win) - np.nanmedian(a39[ring])), 2),
+            "bt39_minus_bt108_K": round(float(np.nanmax(win - a108[max(iy - 1, 0):iy + 2, max(ix - 1, 0):ix + 2])), 2),
+        })
+        frames.append((t, a39 - np.nanmedian(a39[ring])))
+        print(rows[-1])
+
+    OUT.mkdir(exist_ok=True)
+    with open(OUT / f"baric_{kind}_night.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
+
+    fig, ax = plt.subplots(figsize=(9, 4), constrained_layout=True)
+    x = [r["time_utc"] for r in rows]
+    ax.plot(x, [r["bt39_anomaly_K"] for r in rows], "o-", color="orangered", label="3.9 µm: Barič − background")
+    ax.plot(x, [r["bt39_minus_bt108_K"] for r in rows], "s--", color="gray", label="3.9 − 10.8 µm at Barič")
+    ax.axvspan("03:00", "05:00", color="orange", alpha=0.08)
+    ax.set_ylabel("K")
+    ax.set_title(f"{kind.upper()}: Barič, night of 12 December 2026 (UTC)")
+    ax.tick_params(axis="x", rotation=60)
+    ax.legend()
+    fig.savefig(OUT / f"baric_{kind}_night.png", dpi=130)
+
+    # Animated subset: 3.9 µm anomaly relative to background
+    from matplotlib.animation import FuncAnimation, PillowWriter
+    fig, ax = plt.subplots(figsize=(6, 5.5), constrained_layout=True)
+    im = ax.imshow(frames[0][1], extent=(BBOX[0], BBOX[2], BBOX[1], BBOX[3]),
+                   cmap="inferno", vmin=-3, vmax=15)
+    ax.plot(LON, LAT, "o", mfc="none", mec="cyan", ms=12)
+    fig.colorbar(im, ax=ax, label="3.9 µm, K above background")
+    title = ax.set_title("")
+
+    def step(i):
+        im.set_data(frames[i][1])
+        title.set_text(f"{kind.upper()} 3.9 µm, {frames[i][0]:%d %b %H:%M} UTC")
+        return im, title
+
+    FuncAnimation(fig, step, frames=len(frames)).save(OUT / f"baric_{kind}_night.gif",
+                                                       writer=PillowWriter(fps=2))
+    print("Output:", OUT / f"baric_{kind}_night.png", OUT / f"baric_{kind}_night.gif")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1]
+    kind = sys.argv[2] if len(sys.argv) > 2 else "seviri"
+    {"collections": lambda: list_collections(), "diagnose": lambda: diagnose(),
+     "download": lambda: download(kind),
+     "analyze": lambda: analyze(kind)}[cmd]()

@@ -1,0 +1,64 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "geometry": {
+                "coordinates": [
+                    [
+                        [
+                            22.189575,
+                            44.998581
+                        ],
+                        [
+                            18.958124,
+                            45.396744
+                        ],
+                        [
+                            18.604546,
+                            43.779175
+                        ],
+                        [
+                            21.745272,
+                            43.381149
+                        ],
+                        [
+                            22.189575,
+                            44.998581
+                        ]
+                    ]
+                ],
+                "type": "Polygon"
+            },
+            "properties": {
+                "centerLat": 44.4,
+                "centerLon": 20.3789,
+                "stopTime": "2026-12-13T04:46:03Z",
+                "fileID": "S1C_IW_SLC__1SDV_20261213T044536_20261213T044603_010751_015849_9889-SLC",
+                "flightDirection": "DESCENDING",
+                "pathNumber": 153,
+                "processingLevel": "SLC",
+                "url": "https://datapool.asf.alaska.edu/SLC/SC/S1C_IW_SLC__1SDV_20261213T044536_20261213T044603_010751_015849_9889.zip",
+                "startTime": "2026-12-13T04:45:36Z",
+                "sceneName": "S1C_IW_SLC__1SDV_20261213T044536_20261213T044603_010751_015849_9889",
+                "browse": null,
+                "platform": "Sentinel-1C",
+                "bytes": 4637859255,
+                "md5sum": "5628891281ecfd15a694c31b73f2aba0",
+                "frameNumber": 444,
+                "granuleType": "SENTINEL_1C_FRAME",
+                "orbit": 10751,
+                "polarization": "VV+VH",
+                "processingDate": "2026-12-13T04:45:36Z",
+                "sensor": "C-SAR",
+                "groupID": "S1C_IWDV_0444_0450_010751_153",
+                "pgeVersion": "004.03",
+                "fileName": "S1C_IW_SLC__1SDV_20261213T044536_20261213T044603_010751_015849_9889.zip",
+                "beamModeType": "IW",
+                "s3Urls": [
+                    "s3://asf-ngap2w-p-s1-slc-7b420b89/S1C_IW_SLC__1SDV_20261213T044536_20261213T044603_010751_015849_9889.zip"
+                ]
+            }
+        }
+    ]
+}

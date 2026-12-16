@@ -1,30 +1,85 @@
 <!doctype html>
-<html lang="sr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Barič 2026: šta su sateliti videli</title>
+  <title>Barič 2026: what the satellites saw</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
   <script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
   <style>
-    html, body, #globe { margin: 0; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
-    #panel { position: absolute; top: 12px; left: 12px; max-width: 320px; padding: 12px 14px;
-             background: rgba(20, 22, 28, 0.85); color: #eee; border-radius: 8px; font-size: 14px; line-height: 1.4; }
-    #panel h1 { font-size: 16px; margin: 0 0 6px; }
-    #panel label { display: block; margin-top: 4px; }
-    #panel button { margin: 8px 6px 0 0; }
+    :root {
+      --glass: rgba(28, 30, 36, 0.42);
+      --stroke: rgba(255, 255, 255, 0.18);
+      --text: rgba(255, 255, 255, 0.92);
+      --muted: rgba(235, 235, 245, 0.62);
+      --accent: #0a84ff;
+      --green: #30d158;
+    }
+    html, body, #globe { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
+           -webkit-font-smoothing: antialiased; }
+    #panel {
+      position: absolute; top: 16px; left: 16px; width: 330px; padding: 18px 18px 16px;
+      color: var(--text); font-size: 13.5px; line-height: 1.4;
+      background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)) , var(--glass);
+      backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--stroke); border-radius: 22px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+    #panel h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 4px; }
+    #panel [data-i18n="subtitle"] { color: var(--muted); margin-bottom: 12px; }
+    .layers { background: rgba(255,255,255,0.06); border-radius: 14px; overflow: hidden; }
+    .layers label { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                    padding: 10px 12px; cursor: pointer; }
+    .layers label + label { border-top: 0.5px solid rgba(255,255,255,0.12); }
+    /* toggle switch */
+    .layers input { appearance: none; -webkit-appearance: none; flex: none; position: relative;
+                    width: 40px; height: 24px; border-radius: 12px; margin: 0; cursor: pointer;
+                    background: rgba(120,120,128,0.36); transition: background .25s ease; }
+    .layers input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+                           border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                           transition: transform .25s cubic-bezier(.3,.7,.4,1); }
+    .layers input:checked { background: var(--green); }
+    .layers input:checked::after { transform: translateX(16px); }
+    .actions { display: flex; gap: 8px; margin-top: 14px; }
+    .actions button { flex: 1; padding: 8px 0; border: none; border-radius: 980px; cursor: pointer;
+                      font: 500 13.5px/1 inherit; font-family: inherit; color: #fff;
+                      background: rgba(255,255,255,0.14); transition: background .2s, transform .1s; }
+    .actions button:hover { background: rgba(255,255,255,0.22); }
+    .actions button:active { transform: scale(0.97); }
+    .actions button#go-baric { background: var(--accent); }
+    .actions button#go-baric:hover { background: #409cff; }
+    /* segmented control EN | SR */
+    #lang { float: right; display: flex; padding: 2px; margin: -2px 0 0 10px; border-radius: 9px;
+            background: rgba(118,118,128,0.24); }
+    #lang button { border: none; background: transparent; color: var(--text); cursor: pointer;
+                   font: 600 11.5px/1 inherit; font-family: inherit; padding: 5px 10px; border-radius: 7px;
+                   transition: background .2s; }
+    #lang button.on { background: rgba(255,255,255,0.28); box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
+    /* Cesium info box in the same style */
+    .cesium-infoBox { background: var(--glass) !important; backdrop-filter: blur(24px);
+                      -webkit-backdrop-filter: blur(24px); border: 1px solid var(--stroke) !important;
+                      border-radius: 16px !important; overflow: hidden; }
   </style>
 </head>
 <body>
   <div id="globe"></div>
   <div id="panel">
-    <h1>Barič, 12. decembar 2026.</h1>
-    <div>Ko je gledao Barič od 12. do 20. decembra, i šta je video.</div>
-    <label><input type="checkbox" id="layer-sats" checked> Sateliti i preleti</label>
-    <label><input type="checkbox" id="layer-firms" checked> FIRMS žarišta (VIIRS)</label>
-    <label><input type="checkbox" id="layer-osm"> OpenStreetMap podloga</label>
-    <button id="go-globe">Globus</button><button id="go-baric">Barič</button>
+    <div id="lang"><button data-lang="en">EN</button><button data-lang="sr">SR</button></div>
+    <h1 data-i18n="title"></h1>
+    <div data-i18n="subtitle"></div>
+    <div class="layers">
+      <label><span data-i18n="sats"></span><input type="checkbox" id="layer-sats" checked></label>
+      <label><span data-i18n="firms"></span><input type="checkbox" id="layer-firms" checked></label>
+      <label><span data-i18n="li"></span><input type="checkbox" id="layer-li" checked></label>
+      <label><span data-i18n="coh"></span><input type="checkbox" id="layer-coh"></label>
+      <label><span data-i18n="dnbr"></span><input type="checkbox" id="layer-dnbr" checked></label>
+      <label><span data-i18n="osm"></span><input type="checkbox" id="layer-osm"></label>
+    </div>
+    <div class="actions">
+      <button id="go-globe" data-i18n="globe"></button><button id="go-baric" data-i18n="baric"></button>
+    </div>
   </div>
-  <script src="main.js"></script>
+  <script src="main.js?v=20261217b"></script>
 </body>
 </html>

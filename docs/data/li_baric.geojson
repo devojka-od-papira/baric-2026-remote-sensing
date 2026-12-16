@@ -1,0 +1,105 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3688,
+     44.6256
+    ]
+   },
+   "properties": {
+    "time_utc": "2026-12-12T02:40:37",
+    "lat": 44.6256,
+    "lon": 20.3688,
+    "distance_km": 8.8,
+    "radiance": 5328,
+    "duration_ms": 3074,
+    "groups": 243,
+    "events": 617
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3634,
+     44.6175
+    ]
+   },
+   "properties": {
+    "time_utc": "2026-12-12T02:40:40",
+    "lat": 44.6175,
+    "lon": 20.3634,
+    "distance_km": 8.8,
+    "radiance": 7,
+    "duration_ms": 108,
+    "groups": 3,
+    "events": 3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.358,
+     44.6202
+    ]
+   },
+   "properties": {
+    "time_utc": "2026-12-12T02:42:20",
+    "lat": 44.6202,
+    "lon": 20.358,
+    "distance_km": 8.2,
+    "radiance": 528,
+    "duration_ms": 18,
+    "groups": 18,
+    "events": 89
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3634,
+     44.6229
+    ]
+   },
+   "properties": {
+    "time_utc": "2026-12-12T02:44:22",
+    "lat": 44.6229,
+    "lon": 20.3634,
+    "distance_km": 8.5,
+    "radiance": 413,
+    "duration_ms": 3033,
+    "groups": 73,
+    "events": 79
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.3661,
+     44.6202
+    ]
+   },
+   "properties": {
+    "time_utc": "2026-12-12T02:44:26",
+    "lat": 44.6202,
+    "lon": 20.3661,
+    "distance_km": 8.8,
+    "radiance": 15,
+    "duration_ms": 593,
+    "groups": 5,
+    "events": 5
+   }
+  }
+ ]
+}

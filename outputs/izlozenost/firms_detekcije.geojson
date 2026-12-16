@@ -1,9 +1,0 @@
-{
-"type": "FeatureCollection",
-"name": "firms_detekcije",
-"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
-"features": [
-{ "type": "Feature", "properties": { "latitude": 44.65481, "longitude": 20.26564, "acq_date": "2026-12-12", "acq_time": 1034, "satellite": "N21", "confidence": "high", "frp": 78.3, "izvor": "J2_VIIRS_C2_Europe_7d.csv" }, "geometry": { "type": "Point", "coordinates": [ 20.26564, 44.65481 ] } },
-{ "type": "Feature", "properties": { "latitude": 44.65337, "longitude": 20.26069, "acq_date": "2026-12-12", "acq_time": 1034, "satellite": "N21", "confidence": "nominal", "frp": 32.06, "izvor": "J2_VIIRS_C2_Europe_7d.csv" }, "geometry": { "type": "Point", "coordinates": [ 20.26069, 44.65337 ] } }
-]
-}

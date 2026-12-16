@@ -1,0 +1,62 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.6622,
+     44.83438
+    ]
+   },
+   "properties": {
+    "acq_date": "2026-12-09",
+    "acq_time": "1227",
+    "satellite": "N20",
+    "confidence": "nominal",
+    "frp": "5.68",
+    "daynight": "D",
+    "bright_ti4": "347.2"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.26564,
+     44.65481
+    ]
+   },
+   "properties": {
+    "acq_date": "2026-12-12",
+    "acq_time": "1034",
+    "satellite": "N21",
+    "confidence": "high",
+    "frp": "78.3",
+    "daynight": "D",
+    "bright_ti4": "367"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.26069,
+     44.65337
+    ]
+   },
+   "properties": {
+    "acq_date": "2026-12-12",
+    "acq_time": "1034",
+    "satellite": "N21",
+    "confidence": "nominal",
+    "frp": "32.06",
+    "daynight": "D",
+    "bright_ti4": "331.28"
+   }
+  }
+ ]
+}

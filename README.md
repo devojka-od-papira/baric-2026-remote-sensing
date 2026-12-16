@@ -1,61 +1,233 @@
-# Barič 2026: šta su sateliti videli
+# Barič 2026: what the satellites saw
 
-> Posveta: _(tvoj tekst: Krupanj, Obrenovac, 18 godina)_
+**English** · [Srpski](README.sr.md)
 
-Otvoreni podaci daljinske detekcije o noći događaja u Bariču
-(44,65° N, 20,25° E), decembar 2026.
+Open, reproducible remote sensing analysis of the explosion and fire at the Barič
+industrial complex near Belgrade, Serbia (44.65° N, 20.25° E), on the night of
+12 December 2026. The study combines freely available satellite data from several
+missions to reconstruct what was observable from orbit before, during and after
+the event.
 
-| Faza | Sadržaj | Objava |
+**Interactive 3D viewer:** [`docs/`](docs/) (CesiumJS, English / Serbian).
+
+## Contents
+
+| Module | Data | Question |
 |---|---|---|
-| 1 | Preleti: ko je gledao Barič od 12. do 20. decembra | prva |
-| 2 | SEVIRI / FCI 3,9 µm i MTG LI, 03:00–05:00 UTC | druga |
-| 3 | FIRMS žarišta | druga |
-| 4 | Sentinel-2 pre/posle, Sentinel-1 koherencija (HyP3) | završna |
-| 5 | 3D: Copernicus DEM i OSM zgrade u CesiumJS, GitHub Pages | završna |
-| Izloženost | Zgrade, škole, vrtići i procena stanovnika u zonama 500 m / 1 km / 2 km ([metodologija](docs/izlozenost.md), [notebook](notebooks/02_izlozenost.ipynb)) | uz završnu |
+| `baric.passes` | CelesTrak GP elements, SGP4 | Which Earth observation satellites could image Barič between 12 and 20 December? |
+| `baric.meteosat` | EUMETSAT SEVIRI / FCI (3.9 µm), MTG LI | What did geostationary sensors record during the night (01:30–05:30 UTC)? |
+| FIRMS archive | NASA FIRMS VIIRS / MODIS NRT | Were active fires detected? |
+| `baric.s2_burn` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
+| `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC via ASF HyP3 | Where did interferometric coherence drop? |
+| `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL population, Copernicus DEM | What stood and who lived within 500 m, 1 km and 2 km of the complex? |
+| `docs/` | All of the above | 3D visualisation on a globe |
 
-## Pokretanje
+## Repository structure
+
+```
+archive/          frozen inputs used for the results (GP elements, FIRMS CSVs, scene catalogues)
+docs/             CesiumJS web viewer (GitHub Pages) and its data layers in docs/data/
+outputs/          result tables and figures
+src/baric/        Python package
+data/             downloaded raw data (not tracked; created by the scripts)
+```
+
+## Installation
+
+Requires Python 3.11 or newer. Orbit propagation uses `orbit_explorer` from the
+companion project *satellite-orbit-explorer*, installed from a local clone.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ../satellite-orbit-explorer
-pip install -e .
+pip install -e ".[eo]"          # the [eo] extra is needed for EUMETSAT, Sentinel-1 and Sentinel-2 processing
 ```
 
-`data/` nije u gitu; skripte ga pune. Zamrznuti GP elementi su u `archive/gp/`.
+Without installing the package, prefix commands with `PYTHONPATH=src`.
 
+Credentials are never stored in the repository. EUMETSAT keys are read from the
+environment or from a local, git-ignored `.env` file:
 
+```
+EUMETSAT_CONSUMER_KEY=...
+EUMETSAT_CONSUMER_SECRET=...
+```
 
-## Izloženost
+The NASA Earthdata token for ASF HyP3 is requested interactively at runtime.
 
-![Mapa izloženosti](outputs/izlozenost/mapa_izlozenosti.png)
+## Workflow and results
 
-Do 2 km od granice kompleksa: ≈ 4.900 zgrada i ≈ 8.450 stanovnika po HRSL proceni.
-Osnovna škola „14. oktobar“ je ≈ 365 m od granice. Ovo je **izloženost**, ne procena
-žrtava. Izvori i ograničenja: [docs/izlozenost.md](docs/izlozenost.md).
+### 1. Satellite passes
 
-## Licenca
-Kod: MIT. Podaci: po licenci izvora (CelesTrak, EUMETSAT, NASA FIRMS, Copernicus, OSM, Overture Maps, Meta/CIESIN HRSL).
+`orbit_explorer` currently reads `data/inputs/` relative to the working directory,
+so this step is run from the satellite-orbit-explorer root:
 
-## Faza 3: FIRMS
+```bash
+cd ../satellite-orbit-explorer
+python -m baric.passes ../baric-2026-remote-sensing/archive/gp/2026-12-13T0354Z ../baric-2026-remote-sensing/outputs/
+```
 
-`archive/firms/` čuva NRT CSV-ove za Evropu (7 dana, preuzeto 13. 12. u 04:3x UTC).
-NOAA-21 VIIRS je 12. 12. u 10:34 UTC zabeležio dve vatrene tačke u Bariču
-(FRP 78 i 32 MW), u preletu koji `baric.passes` predviđa za 10:33:40 UTC.
+Propagates frozen GP elements (snapshot of 13 Dec 2026, see `retrieved_utc.txt`) for Sentinel-1/2,
+Landsat 8/9, NOAA-20/21 and Suomi NPP, and flags passes in which Barič was inside
+the approximate instrument swath (Sentinel-1 right-looking geometry and daylight
+for optical sensors are taken into account).
+Outputs: `outputs/baric_passes.csv`, `outputs/baric_passes_in_swath.csv`,
+`outputs/baric_passes.czml`.
 
-## Faza 4: snimci pre i posle
+### 2. Geostationary observations (EUMETSAT)
 
-Katalozi su u `archive/catalog/` (ASF za Sentinel-1 SLC, Copernicus Data Space za Sentinel-2 L2A).
+```bash
+python -m baric.meteosat collections        # check access
+python -m baric.meteosat download li
+python -m baric.meteosat analyze li         # -> outputs/baric_li_night.csv, docs/data/li_baric.geojson
+python -m baric.meteosat download seviri    # or fci
+python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif
+python -m baric.meteosat diagnose           # troubleshooting for HTTP 403 on download
+```
 
-| | Pre događaja | Posle događaja |
+The MTG Lightning Imager recorded five flashes on 12 December between
+02:40:37 and 02:44:26 UTC (03:40–03:44 local time), about 8 km east-south-east
+of the plant; the strongest lasted 3 s (617 events). No other LI activity was
+recorded within 412 km that night (the nearest was over the Adriatic), so the
+flashes are unlikely to be lightning and are consistent with an explosion or fire.
+The ~8 km offset is of the order of one LI pixel at this latitude. Parallax does
+not explain it: correcting a ground source placed at cloud-top height would move
+it north-east, away from the plant (about 11 km for 5 km height). The analysis
+window starts at 01:30 UTC, half an hour before the first reported explosions
+(shortly after 03:00 local time).
+
+### 3. Active fires (FIRMS)
+
+`archive/firms/` holds the NASA FIRMS NRT files for Europe (7 days, retrieved
+13 Dec 2026, 04:39 UTC). NOAA-21 VIIRS detected two fire pixels at Barič on
+12 Dec at 10:34 UTC (FRP 78 and 32 MW), during the pass predicted by
+`baric.passes` for 10:33:40 UTC.
+
+### 4. Pre/post-event imagery
+
+Scene catalogues are in `archive/catalog/` (ASF for Sentinel-1 SLC, Copernicus
+Data Space Ecosystem for Sentinel-2 L2A).
+
+| | Pre-event | Post-event |
 |---|---|---|
-| Sentinel-2 (pločica 34TDQ) | S2C 1. 12. (oblačnost pločice 4%), S2B 9. 12. (21%) | S2A 13. 12., S2C 14. 12., S2A/S2B 16. 12. |
-| Sentinel-1 silazna 153 | S1C 1. 12, S1D 7. 12. u 04:45 UTC | S1C 13. 12. u 04:45 UTC |
-| Sentinel-1 uzlazna 175 | S1C 2. 12, S1D 8. 12. u 16:32 UTC | S1C 14. 12. u 16:32 UTC |
+| Sentinel-2 (tile 34TDQ) | S2C 1 Dec (tile cloud cover 4%), S2B 9 Dec (21%) | S2A 13 Dec (19%), S2C 14 Dec (51%), S2A/S2B 16 Dec |
+| Sentinel-1 descending, relative orbit 153 | S1C 1 Dec, S1D 7 Dec, 04:45 UTC | S1C 13 Dec, 04:45 UTC |
+| Sentinel-1 ascending, relative orbit 175 | S1C 2 Dec, S1D 8 Dec, 16:32 UTC | S1C 14 Dec, 16:32 UTC |
 
-Koherencija: `python -m baric.hyp3_jobs submit` (Earthdata prijava u `~/.netrc`).
+**Sentinel-1 coherence**
 
-## Faza 5: 3D
+```bash
+python -m baric.hyp3_jobs submit            # INSAR_GAMMA pairs
+python -m baric.hyp3_jobs download          # -> data/hyp3/
+python -m baric.coherence data/hyp3/corr outputs/
+```
 
-`docs/` je CesiumJS pregledač (preleti iz CZML-a i FIRMS tačke). Lokalno:
-`python -m http.server -d docs 8000`. GitHub Pages: Settings → Pages → Deploy from branch → `main` / `docs`.
+Outputs: `outputs/baric_coherence.png`, `outputs/baric_coherence.csv` and the
+viewer layer `docs/data/coherence_loss_desc.png`. Coherence in the 7–13 Dec pair
+dropped across the whole 8 × 8 km subset (most likely weather or soil conditions),
+and somewhat more at the site than in the surroundings; on its own this is not
+evidence of damage. RTC backscatter jobs for a pre/post comparison:
+`python -m baric.hyp3_jobs rtc`, then `python -m baric.hyp3_jobs download rtc`.
+
+**Sentinel-2 dNBR**
+
+```bash
+python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24
+python -m baric.s2_burn data/s2 outputs - 2026-11-21     # control with a second pre-event date
+```
+
+Input: Copernicus Browser exports `data/s2/baric_<date>_raw.zip`. The 1 Dec scene
+is 86% snow-covered and is not used. The strongest dNBR (0.93–0.98) is at
+44.6558° N, 20.2632° E, along the eastern part of the complex, with about 2.3 ha
+continuously above 0.27 (USGS moderate severity). The location is the same for
+both pre-event dates.
+
+### 5. 3D viewer
+
+`docs/` is a CesiumJS viewer showing satellite tracks from the CZML file, FIRMS
+detections, MTG LI flashes, Sentinel-1 coherence loss and Sentinel-2 dNBR. The
+interface is available in English and Serbian (toggle in the panel, or `?lang=en`
+/ `?lang=sr` in the URL).
+
+```bash
+python -m http.server -d docs 8000          # http://localhost:8000
+```
+
+GitHub Pages: Settings → Pages → Deploy from branch → `main` / `docs`.
+
+### 6. Exposure within 500 m, 1 km and 2 km
+
+```bash
+pip install -e ".[exposure]"
+python -m baric.exposure_maps               # tables, GeoJSON and figures in outputs/
+```
+
+Notebook: [`notebooks/exposure.ipynb`](notebooks/exposure.ipynb).
+
+These figures describe **exposure**: what stood and who lived near the complex.
+They are not estimates of casualties or damage, which come only from official sources.
+
+Zones are measured from the boundary of the complex (OSM land-use polygon
+„Прва Искра“ and adjacent industrial polygons, about 82 ha), excluding the complex
+itself, as in land-use planning around hazardous sites (Seveso III, Art. 13).
+A second set of zones around the FIRMS fire location is in the same table.
+
+| Zone from site boundary | Buildings | Modelled residents (HRSL) | of whom 60+ | of whom under 5 |
+|---|---:|---:|---:|---:|
+| 0–500 m | 1,045 | ≈ 1,720 | ≈ 380 | ≈ 80 |
+| 500–1000 m | 1,782 | ≈ 2,940 | ≈ 650 | ≈ 140 |
+| 1000–2000 m | 2,116 | ≈ 3,790 | ≈ 860 | ≈ 180 |
+| **0–2000 m** | **4,943** | **≈ 8,450** | **≈ 1,900** | **≈ 400** |
+
+The nearest school (OŠ „14. oktobar“) is about 365 m from the site boundary and
+the nearest kindergarten about 641 m; the nearest healthcare facility is about
+2.9 km away in Obrenovac. The complex and the village lie on the flat Sava
+floodplain (about 65–80 m a.s.l.), with no terrain between them; the hills begin
+south of the village.
+
+![Exposure map](outputs/baric_exposure_map.png)
+
+Outputs: `outputs/baric_exposure_zones.csv` (both zone sets, facility counts,
+terrain), `baric_exposure_nearest.csv`, `baric_exposure_facilities.geojson`,
+`baric_exposure_zones.geojson`, `baric_exposure_site.geojson`,
+`baric_exposure_map.png`, `baric_exposure_population.png` and the interactive
+`baric_exposure_map.html`.
+
+Limitations:
+
+- HRSL models where people lived around 2020; it is not a count of who was at home
+  that night. It also assigns residents to some buildings inside the complex, which
+  inflates the first 500 m of the fire-location zones; the main table therefore
+  excludes the complex. GHSL GHS-POP was not reachable when this was run; pass a
+  locally downloaded raster as `run(ghsl_path=...)` to add a `population_ghsl`
+  column for comparison.
+- Building counts include outbuildings (garages, sheds) and are not households.
+  Most Microsoft footprints carry no use tag, so the nearest homes are probably
+  closer than the nearest building tagged residential in OSM (277 m).
+- Copernicus DEM is a surface model that includes trees and buildings.
+- The OSM polygon need not match the legal site boundary or the layout of storage
+  buildings; a Seveso-style analysis needs the official site plan.
+- Names are kept only for OSM public facilities. Names of businesses and private
+  practices from Overture places are not stored.
+
+**Illustration: IATG / AASTP-1 separation distances.** For hazard division 1.1,
+IATG 01.80 and NATO AASTP-1 give an inhabited building distance of approximately
+IBD ≈ 22.2·Q^(1/3) m (Q = net explosive quantity in kg, larger quantities). The
+quantities below are examples only; the amount stored on site has not been
+published. Coefficients and minimum distances should be checked against the
+current standard before this is cited.
+
+| Example NEQ | IBD | Buildings outside the complex within IBD of the fire location |
+|---:|---:|---:|
+| 10 t | ≈ 478 m | 470 |
+| 50 t | ≈ 818 m | 1,302 |
+| 100 t | ≈ 1,030 m | 1,920 |
+
+## Data sources and licences
+
+Code is released under the [MIT licence](LICENSE). Data remain subject to the
+licences of their providers: CelesTrak, EUMETSAT, NASA FIRMS, Copernicus
+(Sentinel-1, Sentinel-2) via ASF and the Copernicus Data Space Ecosystem, and
+OpenStreetMap contributors; exposure layers also use Overture Maps
+(CDLA-Permissive-2.0, Microsoft ML Buildings), Meta/CIESIN HRSL (CC BY 4.0) and
+Copernicus DEM GLO-30 (© DLR, © Airbus, ESA licence).
