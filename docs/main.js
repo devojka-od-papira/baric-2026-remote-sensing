@@ -1,7 +1,8 @@
-// Barič 2026: CesiumJS pregledač. Bez Cesium ion naloga: podloga je ugrađena
-// NaturalEarthII, a OSM je opcioni sloj za približavanje. Copernicus DEM i
-// OSM zgrade dolaze u sledećem koraku (Faza 5).
-// Natpisi na dva jezika; izbor se pamti, a može i ?lang=en u adresi
+// Barič 2026: CesiumJS viewer. No Cesium ion account is required: the base layer is the
+// bundled NaturalEarthII imagery and OpenStreetMap is an optional layer for close-ups.
+// Copernicus DEM terrain and OSM buildings are planned for a later step.
+// All UI text is bilingual (English / Serbian). The choice is remembered and can be
+// forced with ?lang=en or ?lang=sr in the URL.
 const TEXT = {
   sr: {
     title: "Barič, 12. decembar 2026.",
@@ -18,8 +19,8 @@ const TEXT = {
     baric: "Barič",
     firmsPopup: (p) => `${p.acq_date}, ${p.acq_time.slice(0, 2)}:${p.acq_time.slice(2)} UTC, satelit ${p.satellite}<br>` +
                        `FRP ${p.frp} MW, pouzdanost: ${({ high: "visoka", nominal: "nominalna", low: "niska" })[p.confidence] ?? p.confidence}`,
-    liPopup: (p) => `${p.vreme_utc.slice(11)} UTC (${p.vreme_utc.slice(11, 13) * 1 + 1}${p.vreme_utc.slice(13, 16)} po lokalnom), ` +
-                    `trajanje ${p.trajanje_ms} ms, radijansa ${p.radijansa} mW/m²/sr<br>` +
+    liPopup: (p) => `${p.time_utc.slice(11)} UTC (${p.time_utc.slice(11, 13) * 1 + 1}${p.time_utc.slice(13, 16)} po lokalnom vremenu), ` +
+                    `trajanje ${p.duration_ms} ms, radijansa ${p.radiance} mW/m²/sr<br>` +
                     `Meteosat-12 Lightning Imager beleži svaki jak bljesak. Najbliža druga aktivnost te noći bila je 412 km dalje, ` +
                     `pa je ovo verovatno bljesak eksplozije, a ne munja. Položaj je tačan samo na ~1 piksel LI (nekoliko km).`,
   },
@@ -38,18 +39,18 @@ const TEXT = {
     baric: "Barič",
     firmsPopup: (p) => `${p.acq_date}, ${p.acq_time.slice(0, 2)}:${p.acq_time.slice(2)} UTC, satellite ${p.satellite}<br>` +
                        `FRP ${p.frp} MW, confidence: ${p.confidence}`,
-    liPopup: (p) => `${p.vreme_utc.slice(11)} UTC (${p.vreme_utc.slice(11, 13) * 1 + 1}${p.vreme_utc.slice(13, 16)} local), ` +
-                    `duration ${p.trajanje_ms} ms, radiance ${p.radijansa} mW/m²/sr<br>` +
+    liPopup: (p) => `${p.time_utc.slice(11)} UTC (${p.time_utc.slice(11, 13) * 1 + 1}${p.time_utc.slice(13, 16)} local time), ` +
+                    `duration ${p.duration_ms} ms, radiance ${p.radiance} mW/m²/sr<br>` +
                     `The Meteosat-12 Lightning Imager records any bright flash. The nearest other activity that night was 412 km away, ` +
                     `so this is probably the explosion's flash rather than lightning. Position is accurate only to about one LI pixel (a few km).`,
   },
 };
-let lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("baric-lang") || "sr";
+let lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("baric-lang") || "en";
 const firmsEntities = [];
 const liEntities = [];
-const textLabels = [];  // [entity, ključ u TEXT]
+const textLabels = [];  // [entity, key in TEXT]
 function setLang(l) {
-  lang = TEXT[l] ? l : "sr";
+  lang = TEXT[l] ? l : "en";
   localStorage.setItem("baric-lang", lang);
   document.documentElement.lang = lang;
   document.title = lang === "sr" ? "Barič 2026: šta su sateliti videli" : "Barič 2026: what the satellites saw";
@@ -82,7 +83,7 @@ const osm = viewer.imageryLayers.addImageryProvider(
 );
 osm.show = false;
 
-// Kadar obuhvata i fabriku i LI bljeskove (~8,6 km istočno-jugoistočno) sa krugom od 8 km
+// Camera framing covers both the plant and the LI flashes (~8.6 km ESE) with their 8 km circle
 const flyBaric = () =>
   viewer.camera.flyToBoundingSphere(
     new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(20.315, 44.637), 8500),
@@ -90,9 +91,9 @@ const flyBaric = () =>
 const flyGlobe = () =>
   viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.25, 44.65, 2.2e7) });
 
-const sats = Cesium.CzmlDataSource.load("data/preleti_baric.czml");
+const sats = Cesium.CzmlDataSource.load("data/baric_passes.czml");
 viewer.dataSources.add(sats).then((ds) => {
-  viewer.clockTrackedDataSource = ds; // sat iz CZML-a: 12-21. decembar, ne "sada"
+  viewer.clockTrackedDataSource = ds; // use the CZML clock (12-21 Dec), not the current time
   viewer.timeline.zoomTo(ds.clock.startTime, ds.clock.stopTime);
 });
 
@@ -111,7 +112,7 @@ const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { marker
     return ds;
   });
 
-// MTG LI (baric.meteosat analyze li): izolovani optički bljeskovi u noći eksplozije
+// MTG LI (baric.meteosat analyze li): isolated optical flashes on the night of the explosion
 const LI_PURPLE = Cesium.Color.fromCssColorString("#bf5af2");
 const labelStyle = { font: "600 13px -apple-system, system-ui, sans-serif", fillColor: Cesium.Color.WHITE,
                      outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE,
@@ -129,7 +130,7 @@ const li = Cesium.GeoJsonDataSource.load("data/li_baric.geojson").then((ds) => {
     liEntities.push(e);
     e.description = TEXT[lang].liPopup(e.properties.getValue(Cesium.JulianDate.now()));
   }
-  // Nesigurnost položaja: LI piksel je ovde oko 8 km, pa krug prečnika 8 km oko sredine grupe
+  // Location uncertainty: one LI pixel is ~8 km here, so draw an 8 km circle around the cluster centre
   const n = ds.entities.values.length;
   if (n) {
     const center = ds.entities.add({
@@ -144,7 +145,7 @@ const li = Cesium.GeoJsonDataSource.load("data/li_baric.geojson").then((ds) => {
   return ds;
 });
 
-// Fabrika: tačka najveće promene dNBR (baric.s2_burn), blizu FIRMS tačke visoke pouzdanosti
+// Plant: location of the largest dNBR change (baric.s2_burn), next to the high-confidence FIRMS detection
 const plant = viewer.entities.add({
   position: Cesium.Cartesian3.fromDegrees(20.26324, 44.65575),
   point: { pixelSize: 9, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 2,
@@ -153,10 +154,10 @@ const plant = viewer.entities.add({
 });
 textLabels.push([plant, "plant"]);
 
-// Pad koherencije Sentinel-1 (baric.coherence): crveno = jak pad (> 0,3)
-const coh = fetch("data/koherencija_pad_silazna.json").then((r) => r.json()).then(({ bounds }) => {
+// Sentinel-1 coherence loss (baric.coherence): red = strong loss (> 0.3)
+const coh = fetch("data/coherence_loss_desc.json").then((r) => r.json()).then(({ bounds }) => {
   const layer = viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
-    url: "data/koherencija_pad_silazna.png",
+    url: "data/coherence_loss_desc.png",
     rectangle: Cesium.Rectangle.fromDegrees(...bounds),
     tileWidth: 256, tileHeight: 256,
   }));
@@ -164,7 +165,7 @@ const coh = fetch("data/koherencija_pad_silazna.json").then((r) => r.json()).the
   return layer;
 });
 
-// Sentinel-2 dNBR (baric.s2_burn): žuto-crveno = dNBR > 0,27, oblaci/sneg/voda maskirani
+// Sentinel-2 dNBR (baric.s2_burn): yellow to red = dNBR > 0.27; cloud, snow and water masked
 const dnbr = fetch("data/s2_dnbr.json").then((r) => r.json()).then(({ bounds }) =>
   viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
     url: "data/s2_dnbr.png",

@@ -1,14 +1,15 @@
-"""Faza 4: pad koherencije Sentinel-1 oko Bariča (HyP3 INSAR_GAMMA, 40 m).
+"""Sentinel-1 coherence loss around Barič (HyP3 INSAR_GAMMA, 40 m).
 
-Za svaku putanju poredi par pre događaja (6 dana, bez promene) sa parom preko
-događaja (6 dana, obuhvata 12. decembar). Pad koherencije = pre - preko: tamo
-gde je tlo ili objekat promenjen (rušenje, požar, prevrnut materijal), radarski
-odraz više nije isti, pa koherencija pada.
+For each track the pre-event pair (6 days, no change expected) is compared with
+the co-event pair (6 days, spanning 12 December). Coherence loss = pre - co:
+where the ground or structures changed (collapse, fire, displaced material) the
+radar return decorrelates and coherence drops.
 
     python -m baric.coherence data/hyp3/corr outputs/
 
-Izlaz: outputs/koherencija_baric.png i outputs/koherencija_baric.csv
-(srednja koherencija u krugu od 300 m oko FIRMS tačke i u prstenu 2-5 km).
+Outputs: outputs/baric_coherence.png and outputs/baric_coherence.csv (mean
+coherence within 300 m of the FIRMS detection and in a 2-5 km ring), plus
+docs/data/coherence_loss_desc.png/.json for the web viewer when docs/data exists.
 """
 
 import csv
@@ -23,11 +24,11 @@ import rasterio
 from pyproj import Transformer
 from rasterio.windows import from_bounds
 
-FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564  # NOAA-21, 12. 12. 10:34 UTC, high
-HALF_M = 4000  # isečak 8 x 8 km
+FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564  # NOAA-21 VIIRS, 12 Dec 10:34 UTC, high confidence
+HALF_M = 4000  # 8 x 8 km subset
 PAIRS = {
-    "silazna 153": ("20261201T044530_20261207T044543", "20261207T044543_20261213T044536"),
-    "uzlazna 175": ("20261202T163238_20261208T163300", "20261208T163300_20261214T163238"),
+    "descending 153": ("20261201T044530_20261207T044543", "20261207T044543_20261213T044536"),
+    "ascending 175": ("20261202T163238_20261208T163300", "20261208T163300_20261214T163238"),
 }
 
 
@@ -35,7 +36,7 @@ def crop(path: str, x: float, y: float) -> tuple[np.ndarray, tuple]:
     with rasterio.open(path) as ds:
         win = from_bounds(x - HALF_M, y - HALF_M, x + HALF_M, y + HALF_M, ds.transform)
         a = ds.read(1, window=win, boundless=True, fill_value=0).astype(np.float32)
-    a[a <= 0] = np.nan  # 0 = nema podataka / voda
+    a[a <= 0] = np.nan  # 0 = no data / water
     return a, (x - HALF_M, x + HALF_M, y - HALF_M, y + HALF_M)
 
 
@@ -47,8 +48,8 @@ def masks(shape: tuple[int, int], px_m: float = 40.0):
 
 
 def overlay(pre_f: str, co_f: str, x: float, y: float, png: Path) -> list[float]:
-    """Pad koherencije kao providna PNG slika u EPSG:4326 za CesiumJS.
-    Vraća [zapad, jug, istok, sever] u stepenima."""
+    """Write coherence loss as a transparent EPSG:4326 PNG overlay for CesiumJS.
+    Returns [west, south, east, north] in degrees."""
     from rasterio.transform import from_origin
     from rasterio.warp import Resampling, calculate_default_transform, reproject
 
@@ -65,7 +66,7 @@ def overlay(pre_f: str, co_f: str, x: float, y: float, png: Path) -> list[float]
     reproject(drop, dst, src_transform=src_t, src_crs=src_crs, dst_transform=dst_t,
               dst_crs="EPSG:4326", resampling=Resampling.nearest, src_nodata=-9, dst_nodata=-9)
     rgba = plt.get_cmap("RdBu_r")(np.clip((dst + 0.6) / 1.2, 0, 1))
-    rgba[..., 3] = np.where(dst > 0.3, 0.75, 0)  # samo jak pad, ostalo providno
+    rgba[..., 3] = np.where(dst > 0.3, 0.75, 0)  # show strong loss only, rest transparent
     plt.imsave(png, rgba)
     west, north = dst_t.c, dst_t.f
     return [west, north + dst_t.e * dh, west + dst_t.a * dw, north]
@@ -89,34 +90,34 @@ def main(argv: list[str] | None = None) -> None:
         co, _ = crop(co_f, x, y)
         drop = pre - co
         near, ring = masks(pre.shape)
-        for name, a in (("pre", pre), ("preko", co), ("pad", drop)):
-            rows.append({"putanja": track, "par": name,
-                         "krug_300m": round(float(np.nanmean(a[near])), 3),
-                         "prsten_2_5km": round(float(np.nanmean(a[ring])), 3)})
+        for name, a in (("pre", pre), ("co", co), ("loss", drop)):
+            rows.append({"track": track, "pair": name,
+                         "circle_300m": round(float(np.nanmean(a[near])), 3),
+                         "ring_2_5km": round(float(np.nanmean(a[ring])), 3)})
         km = [(e - (x if i < 2 else y)) / 1000 for i, e in enumerate(ext)]
         for col, (a, title, cmap, vmin, vmax) in enumerate((
-            (pre, f"{track}: pre ({pre_key[:8]}–{pre_key[16:24]})", "gray", 0, 1),
-            (co, f"{track}: preko događaja ({co_key[:8]}–{co_key[16:24]})", "gray", 0, 1),
-            (drop, "pad koherencije (pre − preko)", "RdBu_r", -0.6, 0.6),
+            (pre, f"{track}: pre-event ({pre_key[:8]}–{pre_key[16:24]})", "gray", 0, 1),
+            (co, f"{track}: co-event ({co_key[:8]}–{co_key[16:24]})", "gray", 0, 1),
+            (drop, "coherence loss (pre − co)", "RdBu_r", -0.6, 0.6),
         )):
             ax = axes[row, col]
             im = ax.imshow(a, extent=km, cmap=cmap, vmin=vmin, vmax=vmax)
             ax.plot(0, 0, "o", mfc="none", mec="orange", ms=14, mew=2)
             ax.set_title(title, fontsize=10)
-            ax.set_xlabel("km istok od FIRMS tačke")
+            ax.set_xlabel("km east of FIRMS detection")
             if col == 0:
-                ax.set_ylabel("km sever")
+                ax.set_ylabel("km north")
             fig.colorbar(im, ax=ax, shrink=0.8)
-    pre_f = next(f for f in files if PAIRS["silazna 153"][0] in f)
-    co_f = next(f for f in files if PAIRS["silazna 153"][1] in f)
+    pre_f = next(f for f in files if PAIRS["descending 153"][0] in f)
+    co_f = next(f for f in files if PAIRS["descending 153"][1] in f)
     docs = out.parent / "docs" / "data"
     if docs.is_dir():
-        bounds = overlay(pre_f, co_f, x, y, docs / "koherencija_pad_silazna.png")
-        (docs / "koherencija_pad_silazna.json").write_text(json.dumps({"bounds": bounds}))
-    fig.suptitle("Barič: Sentinel-1 koherencija (VV, 40 m, ASF HyP3). Krug: FIRMS tačka 12. 12. 10:34 UTC",
+        bounds = overlay(pre_f, co_f, x, y, docs / "coherence_loss_desc.png")
+        (docs / "coherence_loss_desc.json").write_text(json.dumps({"bounds": bounds}))
+    fig.suptitle("Barič: Sentinel-1 coherence (VV, 40 m, ASF HyP3). Circle: FIRMS detection, 12 Dec 10:34 UTC",
                  fontsize=11)
-    fig.savefig(out / "koherencija_baric.png", dpi=130)
-    with open(out / "koherencija_baric.csv", "w", newline="") as f:
+    fig.savefig(out / "baric_coherence.png", dpi=130)
+    with open(out / "baric_coherence.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())
         w.writeheader()
         w.writerows(rows)

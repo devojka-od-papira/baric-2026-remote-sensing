@@ -1,0 +1,160 @@
+# Barič 2026: šta su sateliti videli
+
+[English](README.md) · **Srpski**
+
+Otvorena i ponovljiva analiza daljinske detekcije eksplozije i požara u
+industrijskom kompleksu u Bariču kod Beograda (44,65° N, 20,25° E), u noći
+12. decembra 2026. Studija kombinuje besplatno dostupne satelitske podatke sa više
+misija kako bi se rekonstruisalo šta je bilo vidljivo iz orbite pre, tokom i posle
+događaja.
+
+**Interaktivni 3D pregledač:** [`docs/`](docs/) (CesiumJS, srpski / engleski).
+
+## Sadržaj
+
+| Modul | Podaci | Pitanje |
+|---|---|---|
+| `baric.passes` | CelesTrak GP elementi, SGP4 | Koji sateliti za posmatranje Zemlje su mogli da snime Barič od 12. do 20. decembra? |
+| `baric.meteosat` | EUMETSAT SEVIRI / FCI (3,9 µm), MTG LI | Šta su geostacionarni senzori zabeležili tokom noći (01:30–05:30 UTC)? |
+| FIRMS arhiva | NASA FIRMS VIIRS / MODIS NRT | Da li su detektovana aktivna žarišta? |
+| `baric.s2_burn` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
+| `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC preko ASF HyP3 | Gde je pala interferometrijska koherencija? |
+| `docs/` | Sve navedeno | 3D prikaz na globusu |
+
+## Struktura repozitorijuma
+
+```
+archive/          zamrznuti ulazi korišćeni za rezultate (GP elementi, FIRMS CSV, katalozi scena)
+docs/             CesiumJS veb pregledač (GitHub Pages) i njegovi slojevi u docs/data/
+outputs/          tabele i slike sa rezultatima
+src/baric/        Python paket
+data/             preuzeti sirovi podaci (nisu u gitu; prave ih skripte)
+```
+
+## Instalacija
+
+Potreban je Python 3.11 ili noviji. Propagacija orbita koristi `orbit_explorer` iz
+pratećeg projekta *satellite-orbit-explorer*, instaliran iz lokalnog klona.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ../satellite-orbit-explorer
+pip install -e ".[eo]"          # dodatak [eo] je potreban za obradu EUMETSAT, Sentinel-1 i Sentinel-2 podataka
+```
+
+Bez instalacije paketa, ispred komandi dodati `PYTHONPATH=src`.
+
+Pristupni podaci se nikad ne čuvaju u repozitorijumu. EUMETSAT ključevi se čitaju
+iz okruženja ili iz lokalnog fajla `.env` koji je u `.gitignore`:
+
+```
+EUMETSAT_CONSUMER_KEY=...
+EUMETSAT_CONSUMER_SECRET=...
+```
+
+NASA Earthdata token za ASF HyP3 se unosi interaktivno pri pokretanju.
+
+## Tok obrade i rezultati
+
+### 1. Preleti satelita
+
+`orbit_explorer` za sada čita `data/inputs/` relativno od radnog direktorijuma, pa
+se ovaj korak pokreće iz korena projekta satellite-orbit-explorer:
+
+```bash
+cd ../satellite-orbit-explorer
+python -m baric.passes ../baric-2026-remote-sensing/archive/gp/2026-12-13T0354Z ../baric-2026-remote-sensing/outputs/
+```
+
+Propagira zamrznute GP elemente (snimak od 13. 12. 2026, vidi `retrieved_utc.txt`)
+za Sentinel-1/2, Landsat 8/9, NOAA-20/21 i Suomi NPP i označava prelete u kojima je
+Barič bio u približnoj traci snimanja instrumenta (uzima se u obzir da Sentinel-1
+gleda udesno i da optički senzori snimaju samo po danu).
+Izlaz: `outputs/baric_passes.csv`, `outputs/baric_passes_in_swath.csv`,
+`outputs/baric_passes.czml`.
+
+### 2. Geostacionarna osmatranja (EUMETSAT)
+
+```bash
+python -m baric.meteosat collections        # provera pristupa
+python -m baric.meteosat download li
+python -m baric.meteosat analyze li         # -> outputs/baric_li_night.csv, docs/data/li_baric.geojson
+python -m baric.meteosat download seviri    # ili fci
+python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif
+python -m baric.meteosat diagnose           # ako preuzimanje vraća HTTP 403
+```
+
+MTG Lightning Imager je 12. decembra između 02:40:37 i 02:44:26 UTC (03:40–03:44
+po lokalnom vremenu) zabeležio pet bljeskova oko 8 km istočno-jugoistočno od
+fabrike; najjači je trajao 3 s (617 događaja). Te noći nije bilo druge LI
+aktivnosti bliže od 412 km (najbliža je bila iznad Jadrana), pa bljeskovi
+verovatno nisu munje i u skladu su sa eksplozijom ili požarom. Odstupanje od ~8 km
+je reda veličine jednog LI piksela na ovoj geografskoj širini. Paralaksa ga ne
+objašnjava: ispravka za izvor na tlu postavljen na visinu vrha oblaka pomerila bi
+tačku ka severoistoku, dalje od fabrike (oko 11 km za visinu od 5 km). Prozor
+analize počinje u 01:30 UTC, pola sata pre prvih prijavljenih eksplozija (nešto
+posle 03:00 po lokalnom vremenu).
+
+### 3. Aktivna žarišta (FIRMS)
+
+`archive/firms/` sadrži NASA FIRMS NRT fajlove za Evropu (7 dana, preuzeto
+13. 12. 2026. u 04:39 UTC). NOAA-21 VIIRS je 12. 12. u 10:34 UTC zabeležio dva
+vatrena piksela u Bariču (FRP 78 i 32 MW), u preletu koji `baric.passes` predviđa
+za 10:33:40 UTC.
+
+### 4. Snimci pre i posle događaja
+
+Katalozi scena su u `archive/catalog/` (ASF za Sentinel-1 SLC, Copernicus Data
+Space Ecosystem za Sentinel-2 L2A).
+
+| | Pre događaja | Posle događaja |
+|---|---|---|
+| Sentinel-2 (pločica 34TDQ) | S2C 1. 12. (oblačnost pločice 4%), S2B 9. 12. (21%) | S2A 13. 12. (19%), S2C 14. 12. (51%), S2A/S2B 16. 12. |
+| Sentinel-1 silazna, relativna orbita 153 | S1C 1. 12, S1D 7. 12, 04:45 UTC | S1C 13. 12, 04:45 UTC |
+| Sentinel-1 uzlazna, relativna orbita 175 | S1C 2. 12, S1D 8. 12, 16:32 UTC | S1C 14. 12, 16:32 UTC |
+
+**Sentinel-1 koherencija**
+
+```bash
+python -m baric.hyp3_jobs submit            # INSAR_GAMMA parovi
+python -m baric.hyp3_jobs download          # -> data/hyp3/
+python -m baric.coherence data/hyp3/corr outputs/
+```
+
+Izlaz: `outputs/baric_coherence.png`, `outputs/baric_coherence.csv` i sloj za
+pregledač `docs/data/coherence_loss_desc.png`. Koherencija u paru 7–13. 12. pala je
+na celom isečku od 8 × 8 km (verovatno zbog vremenskih prilika ili stanja tla), a na
+lokaciji nešto više nego u okolini; to samo po sebi nije dokaz štete. RTC poslovi
+za poređenje povratnog rasejanja pre i posle: `python -m baric.hyp3_jobs rtc`, pa
+`python -m baric.hyp3_jobs download rtc`.
+
+**Sentinel-2 dNBR**
+
+```bash
+python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24
+python -m baric.s2_burn data/s2 outputs - 2026-11-21     # kontrola sa drugim datumom pre događaja
+```
+
+Ulaz: izvozi iz Copernicus Browser-a `data/s2/baric_<datum>_raw.zip`. Scena od
+1. 12. je 86% pod snegom i ne koristi se. Najjači dNBR (0,93–0,98) je na
+44,6558° N, 20,2632° E, uz istočni deo kompleksa, sa oko 2,3 ha kontinualno iznad
+0,27 (USGS: umerena jačina). Lokacija je ista za oba datuma pre događaja.
+
+### 5. 3D pregledač
+
+`docs/` je CesiumJS pregledač koji prikazuje putanje satelita iz CZML fajla, FIRMS
+detekcije, MTG LI bljeskove, pad koherencije Sentinel-1 i Sentinel-2 dNBR.
+Interfejs je dostupan na srpskom i engleskom (prekidač u panelu, ili `?lang=sr` /
+`?lang=en` u adresi).
+
+```bash
+python -m http.server -d docs 8000          # http://localhost:8000
+```
+
+GitHub Pages: Settings → Pages → Deploy from branch → `main` / `docs`.
+
+## Izvori podataka i licence
+
+Kod je objavljen pod [MIT licencom](LICENSE). Podaci podležu licencama izvora:
+CelesTrak, EUMETSAT, NASA FIRMS, Copernicus (Sentinel-1, Sentinel-2) preko ASF i
+Copernicus Data Space Ecosystem, i saradnici OpenStreetMap-a.

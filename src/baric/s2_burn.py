@@ -1,12 +1,15 @@
-"""Faza 4: Sentinel-2 pre/posle i dNBR oko Bariča.
+"""Sentinel-2 pre/post imagery and dNBR around Barič.
 
-Ulaz: izvozi iz Copernicus Browser-a (data/s2/baric_<datum>_raw.zip) sa
-B02, B03, B04, B8A, B12 i "Scene classification map" (RGB vizualizacija SCL).
-NBR = (B8A - B12) / (B8A + B12), dNBR = NBR_pre - NBR_posle.
-Pikseli su maskirani ako su na bilo kom datumu oblak, senka, sneg, voda ili
-bez podataka (SCL se vraća iz boja standardne palete).
+Input: Copernicus Browser exports (data/s2/baric_<date>_raw.zip) containing
+B02, B03, B04, B8A, B12 and the "Scene classification map" (RGB rendering of SCL).
+NBR = (B8A - B12) / (B8A + B12), dNBR = NBR_pre - NBR_post.
+Pixels are masked if they are cloud, cloud shadow, snow, water or no data on
+either date (SCL classes are recovered from the standard palette colours).
 
-    python -m baric.s2_burn data/s2 outputs/ [docs/data] [datum_pre]
+    python -m baric.s2_burn data/s2 outputs/ [docs/data | -] [pre_date]
+
+Outputs: outputs/baric_s2_dnbr_<pre>_<post>.png/.csv and, if a docs directory
+is given, docs/data/s2_dnbr.png/.json for the web viewer.
 """
 
 import csv
@@ -19,17 +22,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 
-PRE, POST = "2026-11-24", "2026-12-13"  # 1. 12. je 86% pod snegom; 21. 11. je kontrola
+PRE, POST = "2026-11-24", "2026-12-13"  # 1 Dec is 86% snow-covered; 21 Nov is used as a control
 FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564
 
-# Paleta SCL u Copernicus Browser-u (Sentinel Hub skripta) -> klasa
+# SCL palette used by Copernicus Browser (Sentinel Hub evalscript) -> class
 SCL_COLORS = {
     0: "000000", 1: "ff0000", 2: "2f2f2f", 3: "643200", 4: "00a000", 5: "ffe65a",
     6: "0000ff", 7: "808080", 8: "c0c0c0", 9: "ffffff", 10: "64c8ff", 11: "ff96ff",
 }
-SCL_BAD = {0, 1, 3, 6, 8, 9, 10, 11}  # bez podataka, saturacija, senka, voda, oblaci, sneg
-SCL_NAMES = {0: "bez podataka", 3: "senka oblaka", 6: "voda", 8: "oblak", 9: "oblak",
-             10: "cirus", 11: "sneg"}
+SCL_BAD = {0, 1, 3, 6, 8, 9, 10, 11}  # no data, saturated, shadow, water, cloud, snow
+SCL_NAMES = {0: "no data", 3: "cloud shadow", 6: "water", 8: "cloud (medium probability)",
+             9: "cloud (high probability)", 10: "cirrus", 11: "snow"}
 
 
 def read_band(zf: zipfile.ZipFile, key: str) -> tuple[np.ndarray, object]:
@@ -63,7 +66,7 @@ def load(path: Path) -> dict:
 
 
 def align(d: dict, ref: dict) -> dict:
-    """Prebaci sve slojeve na mrežu ref (izvozi iz Browser-a mogu biti malo pomereni)."""
+    """Resample all layers onto the ref grid (Browser exports may be slightly offset)."""
     from rasterio.warp import Resampling, reproject
 
     if d["transform"] == ref["transform"] and d["B12"].shape == ref["B12"].shape:
@@ -107,32 +110,32 @@ def main(argv: list[str] | None = None) -> None:
     near, ring = r_m <= 300, (r_m >= 1000) & (r_m <= 3000)
 
     stats = []
-    for name, m in (("krug 300 m oko FIRMS", near), ("prsten 1-3 km", ring)):
-        stats.append({"zona": name,
-                      "dNBR_srednje": round(float(np.nanmean(dnbr[m])), 3),
-                      "dNBR_p90": round(float(np.nanpercentile(dnbr[m], 90)), 3),
-                      "udeo_maskiran": round(float(bad[m].mean()), 2)})
+    for name, m in (("300 m circle around FIRMS", near), ("1-3 km ring", ring)):
+        stats.append({"zone": name,
+                      "dnbr_mean": round(float(np.nanmean(dnbr[m])), 3),
+                      "dnbr_p90": round(float(np.nanpercentile(dnbr[m], 90)), 3),
+                      "masked_fraction": round(float(bad[m].mean()), 2)})
     for cls, nm in SCL_NAMES.items():
-        stats.append({"zona": f"SCL {pre_date}: {nm}", "dNBR_srednje": "", "dNBR_p90": "",
-                      "udeo_maskiran": round(float((pre["scl"] == cls).mean()), 3)})
-    # Najjači kontinualni pad u 1 km oko FIRMS tačke
+        stats.append({"zone": f"SCL {pre_date}: {nm}", "dnbr_mean": "", "dnbr_p90": "",
+                      "masked_fraction": round(float((pre["scl"] == cls).mean()), 3)})
+    # Strongest dNBR within 1 km of the FIRMS detection
     win = r_m <= 1000
     hot = np.where(win & (dnbr > 0.27), 1, 0)
     if hot.any():
         iy, ix = np.unravel_index(np.nanargmax(np.where(win, dnbr, -9)), dnbr.shape)
         lon, lat = rasterio.transform.xy(pre["transform"], iy, ix)
-        stats.append({"zona": f"max dNBR u 1 km: {lat:.5f} N, {lon:.5f} E",
-                      "dNBR_srednje": round(float(dnbr[iy, ix]), 3), "dNBR_p90": "",
-                      "udeo_maskiran": f"{int(hot.sum())} px > 0.27 (~{int(hot.sum() * px_m**2)} m²)"})
+        stats.append({"zone": f"max dNBR within 1 km: {lat:.5f} N, {lon:.5f} E",
+                      "dnbr_mean": round(float(dnbr[iy, ix]), 3), "dnbr_p90": "",
+                      "masked_fraction": f"{int(hot.sum())} px > 0.27 (~{int(hot.sum() * px_m**2)} m²)"})
 
     fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), constrained_layout=True)
     panels = (
-        (rgb(pre), f"Prave boje {pre_date}", None, None, None),
-        (rgb(post), f"Prave boje {POST}", None, None, None),
-        (np.where(bad, np.nan, dnbr), "dNBR (pre − posle), maskirano", "RdYlGn_r", -0.5, 0.8),
+        (rgb(pre), f"True colour {pre_date}", None, None, None),
+        (rgb(post), f"True colour {POST}", None, None, None),
+        (np.where(bad, np.nan, dnbr), "dNBR (pre − post), masked", "RdYlGn_r", -0.5, 0.8),
         (pre["nbr"], f"NBR {pre_date}", "RdYlGn", -0.5, 0.8),
         (post["nbr"], f"NBR {POST}", "RdYlGn", -0.5, 0.8),
-        (bad.astype(float), "maska (oblak/senka/sneg/voda na bilo kom datumu)", "Greys", 0, 1),
+        (bad.astype(float), "mask (cloud/shadow/snow/water on either date)", "Greys", 0, 1),
     )
     for ax, (a, t, cmap, lo, hi) in zip(axes.ravel(), panels):
         im = ax.imshow(a, extent=ext, cmap=cmap, vmin=lo, vmax=hi)
@@ -140,27 +143,27 @@ def main(argv: list[str] | None = None) -> None:
         ax.set_title(t, fontsize=10)
         if cmap and t.startswith(("dNBR", "NBR")):
             fig.colorbar(im, ax=ax, shrink=0.8)
-    fig.suptitle("Barič: Sentinel-2 L2A pre i posle (krug: FIRMS 12. 12. 10:34 UTC)", fontsize=11)
+    fig.suptitle("Barič: Sentinel-2 L2A pre/post (circle: FIRMS detection, 12 Dec 10:34 UTC)", fontsize=11)
     tag = f"{pre_date}_{POST}"
-    fig.savefig(out / f"s2_dnbr_baric_{tag}.png", dpi=120)
-    with open(out / f"s2_dnbr_baric_{tag}.csv", "w", newline="") as f:
+    fig.savefig(out / f"baric_s2_dnbr_{tag}.png", dpi=120)
+    with open(out / f"baric_s2_dnbr_{tag}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=stats[0].keys())
         w.writeheader()
         w.writerows(stats)
 
     if docs:
         rgba = plt.get_cmap("YlOrRd")(np.clip((np.nan_to_num(dnbr, nan=0) - 0.1) / 0.6, 0, 1))
-        rgba[..., 3] = np.where(np.nan_to_num(dnbr, nan=0) > 0.27, 0.8, 0)  # USGS: umereno+
+        rgba[..., 3] = np.where(np.nan_to_num(dnbr, nan=0) > 0.27, 0.8, 0)  # USGS: moderate severity and above
         plt.imsave(docs / "s2_dnbr.png", rgba)
         (docs / "s2_dnbr.json").write_text(json.dumps({"bounds": [b.left, b.bottom, b.right, b.top]}))
     snow = float((pre["scl"] == 11).mean())
     if snow > 0.3:
-        print(f"UPOZORENJE: {pre_date} je {snow:.0%} pod snegom; dNBR nije upotrebljiv, izaberi drugi datum pre.")
+        print(f"WARNING: {pre_date} is {snow:.0%} snow-covered; dNBR is not usable, choose another pre-event date.")
     pv = post["nbr"].copy()
     pv[np.isin(post["scl"], list(SCL_BAD))] = np.nan
-    stats.append({"zona": f"NBR {POST}: krug 300 m / prsten 1-3 km",
-                  "dNBR_srednje": round(float(np.nanmean(pv[near])), 3),
-                  "dNBR_p90": round(float(np.nanmean(pv[ring])), 3), "udeo_maskiran": ""})
+    stats.append({"zone": f"NBR {POST}: 300 m circle / 1-3 km ring",
+                  "dnbr_mean": round(float(np.nanmean(pv[near])), 3),
+                  "dnbr_p90": round(float(np.nanmean(pv[ring])), 3), "masked_fraction": ""})
     print(json.dumps(stats, ensure_ascii=False, indent=1))
 
 

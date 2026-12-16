@@ -11,14 +11,14 @@
     ]
    },
    "properties": {
-    "vreme_utc": "2026-12-12T02:40:37",
+    "time_utc": "2026-12-12T02:40:37",
     "lat": 44.6256,
     "lon": 20.3688,
-    "udaljenost_km": 8.8,
-    "radijansa": 5328,
-    "trajanje_ms": 3074,
-    "grupa": 243,
-    "dogadjaja": 617
+    "distance_km": 8.8,
+    "radiance": 5328,
+    "duration_ms": 3074,
+    "groups": 243,
+    "events": 617
    }
   },
   {
@@ -31,14 +31,14 @@
     ]
    },
    "properties": {
-    "vreme_utc": "2026-12-12T02:40:40",
+    "time_utc": "2026-12-12T02:40:40",
     "lat": 44.6175,
     "lon": 20.3634,
-    "udaljenost_km": 8.8,
-    "radijansa": 7,
-    "trajanje_ms": 108,
-    "grupa": 3,
-    "dogadjaja": 3
+    "distance_km": 8.8,
+    "radiance": 7,
+    "duration_ms": 108,
+    "groups": 3,
+    "events": 3
    }
   },
   {
@@ -51,14 +51,14 @@
     ]
    },
    "properties": {
-    "vreme_utc": "2026-12-12T02:42:20",
+    "time_utc": "2026-12-12T02:42:20",
     "lat": 44.6202,
     "lon": 20.358,
-    "udaljenost_km": 8.2,
-    "radijansa": 528,
-    "trajanje_ms": 18,
-    "grupa": 18,
-    "dogadjaja": 89
+    "distance_km": 8.2,
+    "radiance": 528,
+    "duration_ms": 18,
+    "groups": 18,
+    "events": 89
    }
   },
   {
@@ -71,14 +71,14 @@
     ]
    },
    "properties": {
-    "vreme_utc": "2026-12-12T02:44:22",
+    "time_utc": "2026-12-12T02:44:22",
     "lat": 44.6229,
     "lon": 20.3634,
-    "udaljenost_km": 8.5,
-    "radijansa": 413,
-    "trajanje_ms": 3033,
-    "grupa": 73,
-    "dogadjaja": 79
+    "distance_km": 8.5,
+    "radiance": 413,
+    "duration_ms": 3033,
+    "groups": 73,
+    "events": 79
    }
   },
   {
@@ -91,14 +91,14 @@
     ]
    },
    "properties": {
-    "vreme_utc": "2026-12-12T02:44:26",
+    "time_utc": "2026-12-12T02:44:26",
     "lat": 44.6202,
     "lon": 20.3661,
-    "udaljenost_km": 8.8,
-    "radijansa": 15,
-    "trajanje_ms": 593,
-    "grupa": 5,
-    "dogadjaja": 5
+    "distance_km": 8.8,
+    "radiance": 15,
+    "duration_ms": 593,
+    "groups": 5,
+    "events": 5
    }
   }
  ]

@@ -1,15 +1,22 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "baric"
 version = "0.1.0"
+description = "Open remote sensing analysis of the December 2026 Barič explosion (Serbia)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["orbit-explorer", "numpy", "pandas", "matplotlib", "sgp4>=2.27"]
 
 [project.optional-dependencies]
-eo = ["satpy[seviri_l1b_native,fci_l1c_nc]", "eumdac", "rasterio", "pyresample", "pyproj", "matplotlib", "hyp3_sdk", "h5netcdf", "h5py"]
+eo = [
+    "satpy[seviri_l1b_native,fci_l1c_nc]", "eumdac", "requests", "rasterio", "pyresample", "pyproj",
+    "xarray", "h5netcdf", "h5py", "hyp3_sdk", "asf_search",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
