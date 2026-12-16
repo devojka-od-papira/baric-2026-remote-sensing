@@ -11,7 +11,7 @@ fajla .env (koji je u .gitignore i nikad ne ide na GitHub):
     EUMETSAT_CONSUMER_KEY=...
     EUMETSAT_CONSUMER_SECRET=...
 
-    pip install eumdac "satpy[seviri_l1b_native,fci_l1c_nc]"
+    pip install -e ".[eo]"   # eumdac, satpy, pyresample, pyproj, matplotlib
     python -m baric.meteosat collections          # provera pristupa i ID-jeva
     python -m baric.meteosat download seviri      # 02:30-05:30 UTC, ~13 fajlova
     python -m baric.meteosat download fci         # samo deo diska oko Bariča
@@ -74,7 +74,27 @@ def fci_chunks(lat: float = LAT, lon: float = LON, n_chunks: int = 40, lines: in
     return [k for k in (c - 1, c, c + 1) if 1 <= k <= n_chunks]
 
 
+def _forbidden(exc: Exception) -> bool:
+    return "403" in str(exc) or "Unauthorised" in str(exc) or "Forbidden" in str(exc)
+
+
+FORBIDDEN_HELP = """
+EUMETSAT odbija preuzimanje (403), iako pretraga radi. To znači da nalog još nema
+aktivnu licencu za ove podatke. Na https://user.eumetsat.int proveri profil i
+prihvati uslove korišćenja (Data Licence / Terms and Conditions), sačekaj nekoliko
+minuta, pa pokreni ponovo. Ključevi su ispravni; ne treba ih menjati."""
+
+
 def download(kind: str) -> None:
+    try:
+        _download(kind)
+    except Exception as exc:  # eumdac.product.ProductError i sl.
+        if _forbidden(exc):
+            raise SystemExit(f"{exc}\n{FORBIDDEN_HELP}")
+        raise
+
+
+def _download(kind: str) -> None:
     ds = datastore()
     coll = ds.get_collection(COLLECTIONS[kind])
     out = DATA / kind
