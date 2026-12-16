@@ -1,24 +1,25 @@
-"""Faza 2: noć događaja minut po minut iz geostacionarne orbite (EUMETSAT).
+"""The night of the event from geostationary orbit (EUMETSAT).
 
-SEVIRI (Meteosat, 15 min, 3 km) i FCI (MTG-I1, 10 min, 1-2 km): kanal 3,9 µm
-"vidi" toplotu požara, a 10,8 µm služi kao pozadina. Za svaki snimak računamo
-temperaturu sjaja (BT) na pikselu Bariča i u okolini, pa crtamo krivu kroz
-vreme i pravimo animaciju isečka.
+SEVIRI (Meteosat, 15 min, 3 km) and FCI (MTG-I1, 10 min, 1-2 km): the 3.9 µm
+channel is sensitive to fire radiative emission, 10.8 µm serves as background.
+For every scan the brightness temperature (BT) is extracted at Barič and in the
+surrounding ring, giving a time series and an animated subset.
+MTG LI (Lightning Imager) flashes are extracted within LI_RADIUS_KM of Barič.
 
-Pristup: EUMETSAT Data Store. Ključevi se čitaju iz okruženja ili iz lokalnog
-fajla .env (koji je u .gitignore i nikad ne ide na GitHub):
+Access: EUMETSAT Data Store. Credentials are read from the environment or from
+a local .env file (git-ignored, never committed):
 
     EUMETSAT_CONSUMER_KEY=...
     EUMETSAT_CONSUMER_SECRET=...
 
-    pip install -e ".[eo]"   # eumdac, satpy, pyresample, pyproj, matplotlib
-    python -m baric.meteosat collections          # provera pristupa i ID-jeva
-    python -m baric.meteosat diagnose             # ako preuzimanje vraća 403
-    python -m baric.meteosat download seviri      # 02:30-05:30 UTC, ~13 fajlova
-    python -m baric.meteosat download fci         # samo deo diska oko Bariča
-    python -m baric.meteosat analyze seviri       # kriva BT i animacija u outputs/
-    python -m baric.meteosat download li          # MTG munje (LI) za istu noć
-    python -m baric.meteosat analyze li           # munje u krugu 100 km od Bariča
+    pip install -e ".[eo]"
+    python -m baric.meteosat collections          # check access and collection IDs
+    python -m baric.meteosat diagnose             # troubleshoot HTTP 403 on download
+    python -m baric.meteosat download seviri      # 01:30-05:30 UTC
+    python -m baric.meteosat download fci         # only the disk segments around Barič
+    python -m baric.meteosat analyze seviri       # BT time series and animation in outputs/
+    python -m baric.meteosat download li          # MTG LI flashes for the same night
+    python -m baric.meteosat analyze li           # flashes within 100 km of Barič
 """
 
 import math
@@ -28,8 +29,8 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-LAT, LON = 44.6548, 20.2656  # FIRMS tačka 12. 12. 10:34 UTC
-# Prve eksplozije: "nešto posle 03:00 po lokalnom" (02:00 UTC); uzimamo i pola sata pre
+LAT, LON = 44.6548, 20.2656  # FIRMS detection, 12 Dec 10:34 UTC
+# First explosions were reported shortly after 03:00 local time (02:00 UTC); window starts 30 min earlier
 START = datetime(2026, 12, 12, 1, 30, tzinfo=timezone.utc)
 END = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
 DATA = Path("data/meteosat")
@@ -41,7 +42,7 @@ COLLECTIONS = {
     "li": "EO:EUM:DAT:0691",              # MTG LI L2 Lightning Flashes
 }
 LI_RADIUS_KM = 100
-BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat isečak za slike
+BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat subset for figures
 
 
 def credentials() -> tuple[str, str]:
@@ -54,7 +55,7 @@ def credentials() -> tuple[str, str]:
     try:
         return os.environ["EUMETSAT_CONSUMER_KEY"], os.environ["EUMETSAT_CONSUMER_SECRET"]
     except KeyError:
-        raise SystemExit("Nema EUMETSAT_CONSUMER_KEY / EUMETSAT_CONSUMER_SECRET u .env ili okruženju.")
+        raise SystemExit("EUMETSAT_CONSUMER_KEY / EUMETSAT_CONSUMER_SECRET not found in .env or environment.")
 
 
 def datastore():
@@ -71,37 +72,37 @@ def list_collections() -> None:
 
 
 def diagnose() -> None:
-    """Gde tačno puca preuzimanje: verzija, URL, preusmerenja, i da li je 403 po kolekciji."""
+    """Locate download failures: library version, URL, redirects and per-collection HTTP status."""
     import eumdac
     import requests
     ds = datastore()
     print("eumdac", eumdac.__version__)
-    print("download osnova:", ds.urls.get("datastore", "download"))
-    print("EUMDAC_* promenljive:", sorted(k for k in os.environ if k.startswith("EUMDAC")) or "nema")
-    print("~/.eumdac postoji:", (Path.home() / ".eumdac").exists())
+    print("download base URL:", ds.urls.get("datastore", "download"))
+    print("EUMDAC_* variables:", sorted(k for k in os.environ if k.startswith("EUMDAC")) or "none")
+    print("~/.eumdac exists:", (Path.home() / ".eumdac").exists())
     tests = dict(COLLECTIONS, li="EO:EUM:DAT:0691", rss="EO:EUM:DAT:MSG:MSG15-RSS")
     for name, cid in tests.items():
         try:
             prod = next(iter(ds.get_collection(cid).search(dtstart=START, dtend=END)))
         except StopIteration:
-            print(f"{name}: nema proizvoda u prozoru")
+            print(f"{name}: no products in the time window")
             continue
         url = ds.urls.get("datastore", "download product", vars={"collection_id": cid, "product_id": str(prod)})
         r = requests.get(url, auth=ds.token.auth, stream=True, allow_redirects=True, timeout=60)
         hops = " -> ".join(f"{h.status_code} {h.url.split('/data/')[-1][:40]}" for h in r.history)
-        print(f"{name}: {r.status_code} {r.reason}  {('preusmerenja: ' + hops) if hops else ''}")
+        print(f"{name}: {r.status_code} {r.reason}  {('redirects: ' + hops) if hops else ''}")
         if r.status_code >= 400:
-            print("   server kaže:", r.text[:300].replace("\n", " "))
+            print("   server response:", r.text[:300].replace("\n", " "))
         r.close()
 
 
 def fci_chunks(lat: float = LAT, lon: float = LON, n_chunks: int = 40, lines: int = 5568) -> list[int]:
-    """Koji od 40 FCI delova (od juga ka severu) pokriva Barič, plus susedi."""
+    """Which of the 40 FCI segments (south to north) covers Barič, plus its neighbours."""
     from pyproj import Proj
     h = 35_786_400.0
     p = Proj(proj="geos", h=h, lon_0=0, sweep="y", ellps="WGS84")
     _, y = p(lon, lat)
-    line_from_south = lines / 2 + y / (h * 5.58871e-5 * 1)  # ~2 km na nadiru
+    line_from_south = lines / 2 + y / (h * 5.58871e-5 * 1)  # ~2 km at nadir
     c = math.ceil(line_from_south / (lines / n_chunks))
     return [k for k in (c - 1, c, c + 1) if 1 <= k <= n_chunks]
 
@@ -111,16 +112,16 @@ def _forbidden(exc: Exception) -> bool:
 
 
 FORBIDDEN_HELP = """
-EUMETSAT odbija preuzimanje (403), iako pretraga radi. To znači da nalog još nema
-aktivnu licencu za ove podatke. Na https://user.eumetsat.int proveri profil i
-prihvati uslove korišćenja (Data Licence / Terms and Conditions), sačekaj nekoliko
-minuta, pa pokreni ponovo. Ključevi su ispravni; ne treba ih menjati."""
+EUMETSAT refuses the download (HTTP 403) although search works. The account most
+likely has no active licence for this data yet. Open https://user.eumetsat.int,
+accept the Data Licence / Terms and Conditions in your profile, wait a few minutes
+and run again. The API keys themselves are valid and do not need to change."""
 
 
 def download(kind: str) -> None:
     try:
         _download(kind)
-    except Exception as exc:  # eumdac.product.ProductError i sl.
+    except Exception as exc:  # e.g. eumdac.product.ProductError
         if _forbidden(exc):
             raise SystemExit(f"{exc}\n{FORBIDDEN_HELP}")
         raise
@@ -132,7 +133,7 @@ def _download(kind: str) -> None:
     out = DATA / kind
     out.mkdir(parents=True, exist_ok=True)
     products = list(coll.search(dtstart=START, dtend=END))
-    print(f"{kind}: {len(products)} proizvoda {START:%H:%M}-{END:%H:%M} UTC")
+    print(f"{kind}: {len(products)} products {START:%H:%M}-{END:%H:%M} UTC")
     chunks = fci_chunks() if kind == "fci" else None
     for prod in sorted(products, key=lambda p: p.sensing_start):
         if kind in ("seviri", "li"):
@@ -144,7 +145,7 @@ def _download(kind: str) -> None:
                     dst.write(block)
             print("  ", prod.sensing_start.strftime("%H:%M"), target.name[:60], flush=True)
         else:
-            # FCI: celo telo diska je ~40 delova; uzimamo samo delove oko Bariča i TRAIL
+            # FCI: the full disk has 40 segments; keep only those around Barič plus the TRAIL file
             pdir = out / str(prod)
             pdir.mkdir(exist_ok=True)
             for entry in prod.entries:
@@ -175,10 +176,11 @@ def scenes(kind: str):
 
 
 def analyze_li() -> None:
-    """MTG LI bljeskovi u krugu od LI_RADIUS_KM oko Bariča i najbliža ostala aktivnost.
+    """MTG LI flashes within LI_RADIUS_KM of Barič and the nearest activity outside it.
 
-    LI je optički senzor: beleži svaki jak bljesak sa vrha oblaka ili sa tla, pa
-    izolovan bljesak u noći bez oluje može biti eksplozija, a ne munja.
+    LI is an optical sensor that records any bright transient seen from orbit, so an
+    isolated flash on a night without thunderstorms may come from an explosion
+    rather than lightning.
     """
     import csv
     import io
@@ -190,7 +192,7 @@ def analyze_li() -> None:
     rows, far = [], None
     zips = sorted((DATA / "li").glob("*.zip"))
     if not zips:
-        raise SystemExit(f"Nema LI fajlova u {DATA / 'li'}; prvo: python -m baric.meteosat download li")
+        raise SystemExit(f"No LI files in {DATA / 'li'}; run first: python -m baric.meteosat download li")
     for k, z in enumerate(zips, 1):
         n_before = len(rows)
         with zipfile.ZipFile(z) as zf:
@@ -204,37 +206,37 @@ def analyze_li() -> None:
                 d = np.hypot((lat - LAT) * 111, (lon - LON) * 111 * math.cos(math.radians(LAT)))
                 t = ds["flash_time"].values
                 for i in np.nonzero(d <= LI_RADIUS_KM)[0]:
-                    rows.append({"vreme_utc": str(t[i])[:19],
+                    rows.append({"time_utc": str(t[i])[:19],
                                  "lat": round(float(lat[i]), 4), "lon": round(float(lon[i]), 4),
-                                 "udaljenost_km": round(float(d[i]), 1),
-                                 "radijansa": int(ds["radiance"].values[i]),
-                                 "trajanje_ms": int(ds["flash_duration"].values[i]),
-                                 "grupa": int(ds["number_of_groups"].values[i]),
-                                 "dogadjaja": int(ds["number_of_events"].values[i])})
+                                 "distance_km": round(float(d[i]), 1),
+                                 "radiance": int(ds["radiance"].values[i]),
+                                 "duration_ms": int(ds["flash_duration"].values[i]),
+                                 "groups": int(ds["number_of_groups"].values[i]),
+                                 "events": int(ds["number_of_events"].values[i])})
                 out = np.nonzero(d > LI_RADIUS_KM)[0]
                 if out.size:
                     j = out[np.argmin(d[out])]
                     if far is None or d[j] < far[0]:
                         far = (float(d[j]), str(t[j])[:19], float(lat[j]), float(lon[j]))
-        print(f"  [{k}/{len(zips)}] {z.name.split("_OPE_")[-1][8:12]} UTC: {len(rows) - n_before} u krugu", flush=True)
-    rows.sort(key=lambda r: r["vreme_utc"])
+        print(f"  [{k}/{len(zips)}] {z.name.split('_OPE_')[-1][8:12]} UTC: {len(rows) - n_before} within radius", flush=True)
+    rows.sort(key=lambda r: r["time_utc"])
     OUT.mkdir(exist_ok=True)
-    path = OUT / "li_baric_noc.csv"
+    path = OUT / "baric_li_night.csv"
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["vreme_utc"])
+        w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["time_utc"])
         w.writeheader()
         w.writerows(rows)
     gj = {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
          "properties": r} for r in rows]}
     (DOCS / "li_baric.geojson").write_text(json.dumps(gj, indent=1))
-    print(f"REZULTAT: {len(zips)} LI fajlova; bljeskova u krugu {LI_RADIUS_KM} km: {len(rows)}")
+    print(f"RESULT: {len(zips)} LI files; flashes within {LI_RADIUS_KM} km: {len(rows)}")
     for r in rows:
-        print(f"  {r['vreme_utc']} UTC  {r['lat']}, {r['lon']}  {r['udaljenost_km']} km  "
-              f"radijansa {r['radijansa']}, {r['trajanje_ms']} ms")
+        print(f"  {r['time_utc']} UTC  {r['lat']}, {r['lon']}  {r['distance_km']} km  "
+              f"radiance {r['radiance']}, {r['duration_ms']} ms")
     if far:
-        print(f"Najbliži bljesak van kruga: {far[0]:.0f} km, {far[1]} UTC ({far[2]:.2f}, {far[3]:.2f})")
-    print("Izlaz:", path, "i", DOCS / "li_baric.geojson")
+        print(f"Nearest flash outside the radius: {far[0]:.0f} km, {far[1]} UTC ({far[2]:.2f}, {far[3]:.2f})")
+    print("Output:", path, "and", DOCS / "li_baric.geojson")
 
 
 def analyze(kind: str) -> None:
@@ -262,49 +264,49 @@ def analyze(kind: str) -> None:
         t = scn.start_time
         win = a39[max(iy - 1, 0):iy + 2, max(ix - 1, 0):ix + 2]
         rows.append({
-            "vreme_utc": f"{t:%H:%M}",
+            "time_utc": f"{t:%H:%M}",
             "bt39_baric_K": round(float(np.nanmax(win)), 2),
-            "bt39_okolina_K": round(float(np.nanmedian(a39[ring])), 2),
-            "razlika39_K": round(float(np.nanmax(win) - np.nanmedian(a39[ring])), 2),
+            "bt39_background_K": round(float(np.nanmedian(a39[ring])), 2),
+            "bt39_anomaly_K": round(float(np.nanmax(win) - np.nanmedian(a39[ring])), 2),
             "bt39_minus_bt108_K": round(float(np.nanmax(win - a108[max(iy - 1, 0):iy + 2, max(ix - 1, 0):ix + 2])), 2),
         })
         frames.append((t, a39 - np.nanmedian(a39[ring])))
         print(rows[-1])
 
     OUT.mkdir(exist_ok=True)
-    with open(OUT / f"{kind}_baric_noc.csv", "w", newline="") as f:
+    with open(OUT / f"baric_{kind}_night.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())
         w.writeheader()
         w.writerows(rows)
 
     fig, ax = plt.subplots(figsize=(9, 4), constrained_layout=True)
-    x = [r["vreme_utc"] for r in rows]
-    ax.plot(x, [r["razlika39_K"] for r in rows], "o-", color="orangered", label="3,9 µm: Barič − okolina")
-    ax.plot(x, [r["bt39_minus_bt108_K"] for r in rows], "s--", color="gray", label="3,9 − 10,8 µm na Bariču")
+    x = [r["time_utc"] for r in rows]
+    ax.plot(x, [r["bt39_anomaly_K"] for r in rows], "o-", color="orangered", label="3.9 µm: Barič − background")
+    ax.plot(x, [r["bt39_minus_bt108_K"] for r in rows], "s--", color="gray", label="3.9 − 10.8 µm at Barič")
     ax.axvspan("03:00", "05:00", color="orange", alpha=0.08)
     ax.set_ylabel("K")
-    ax.set_title(f"{kind.upper()}: Barič, noć 12. decembra 2026. (UTC)")
+    ax.set_title(f"{kind.upper()}: Barič, night of 12 December 2026 (UTC)")
     ax.tick_params(axis="x", rotation=60)
     ax.legend()
-    fig.savefig(OUT / f"{kind}_baric_noc.png", dpi=130)
+    fig.savefig(OUT / f"baric_{kind}_night.png", dpi=130)
 
-    # Animacija isečka: anomalija 3,9 µm u odnosu na okolinu
+    # Animated subset: 3.9 µm anomaly relative to background
     from matplotlib.animation import FuncAnimation, PillowWriter
     fig, ax = plt.subplots(figsize=(6, 5.5), constrained_layout=True)
     im = ax.imshow(frames[0][1], extent=(BBOX[0], BBOX[2], BBOX[1], BBOX[3]),
                    cmap="inferno", vmin=-3, vmax=15)
     ax.plot(LON, LAT, "o", mfc="none", mec="cyan", ms=12)
-    fig.colorbar(im, ax=ax, label="3,9 µm, K iznad okoline")
+    fig.colorbar(im, ax=ax, label="3.9 µm, K above background")
     title = ax.set_title("")
 
     def step(i):
         im.set_data(frames[i][1])
-        title.set_text(f"{kind.upper()} 3,9 µm, {frames[i][0]:%d. %m. %H:%M} UTC")
+        title.set_text(f"{kind.upper()} 3.9 µm, {frames[i][0]:%d %b %H:%M} UTC")
         return im, title
 
-    FuncAnimation(fig, step, frames=len(frames)).save(OUT / f"{kind}_baric_noc.gif",
+    FuncAnimation(fig, step, frames=len(frames)).save(OUT / f"baric_{kind}_night.gif",
                                                        writer=PillowWriter(fps=2))
-    print("Izlaz:", OUT / f"{kind}_baric_noc.png", OUT / f"{kind}_baric_noc.gif")
+    print("Output:", OUT / f"baric_{kind}_night.png", OUT / f"baric_{kind}_night.gif")
 
 
 if __name__ == "__main__":

@@ -1,15 +1,18 @@
-"""Ko je gledao Barič: preleti satelita za posmatranje Zemlje, 12-20. decembar 2026.
+"""Earth observation satellite passes over Barič, 12-20 December 2026.
 
-SGP4 iz zamrznutih GP elemenata (archive/gp/), look_angles i find_passes iz
-orbit_explorer. Za svaki prelet: vreme najvećeg ugla (UTC i lokalno), najveća
-elevacija, udaljenost Bariča od podsatelitske tačke i da li je Barič, grubo,
-u traci snimanja instrumenta.
+Orbits are propagated with SGP4 from frozen GP elements (archive/gp/);
+look angles and pass detection come from orbit_explorer. For every pass the
+module reports the time of maximum elevation (UTC and local), the maximum
+elevation, the distance of Barič from the sub-satellite point and whether
+Barič was, approximately, inside the instrument swath.
 
     python -m baric.passes archive/gp/2026-12-13T0354Z outputs/
 
-Napomena: orbit_explorer za sada čita data/inputs/ relativno od radnog
-direktorijuma, pa se ovo pokreće iz korena satellite-orbit-explorer-a ili uz
-PYTHONPATH i taj radni direktorijum.
+Outputs: baric_passes.csv, baric_passes_in_swath.csv and baric_passes.czml.
+
+Note: orbit_explorer currently reads data/inputs/ relative to the working
+directory, so run this from the satellite-orbit-explorer root or set
+PYTHONPATH accordingly.
 """
 
 import json
@@ -36,15 +39,16 @@ LOCAL = timezone(timedelta(hours=1))  # CET
 @dataclass(frozen=True)
 class Instrument:
     name: str
-    min_offset_km: float  # najmanja udaljenost od podsatelitske tačke u traci
-    max_offset_km: float  # najveća
+    min_offset_km: float  # minimum swath distance from the sub-satellite point
+    max_offset_km: float  # maximum swath distance from the sub-satellite point
     daylight_only: bool
-    right_looking: bool = False  # SAR gleda samo desno od pravca kretanja
+    right_looking: bool = False  # SAR looks only to the right of the ground track
 
 
-# Grubo, iz javnih specifikacija misija. Sentinel-1 IW: upadni ugao 29-46°, oko
-# 340-625 km od podsatelitske tačke, desno. Ovo kaže gde je snimak MOGUĆ;
-# da li je snimljen vidi se tek u katalogu (S1 ne snima na svakom preletu).
+# Approximate swath geometry from public mission specifications. Sentinel-1 IW:
+# incidence angle 29-46°, about 340-625 km from the sub-satellite point, right-looking.
+# This tells where an acquisition is POSSIBLE; whether one was actually made must
+# be checked in the catalogue (Sentinel-1 does not acquire on every pass).
 INSTRUMENTS = {
     "SENTINEL-1": Instrument("SAR IW", 340, 625, False, right_looking=True),
     "SENTINEL-2": Instrument("MSI (290 km)", 0, 145, True),
@@ -78,7 +82,7 @@ def load_tles(snapshot: Path) -> dict[str, Satrec]:
                 sats[name] = Satrec.twoline2rv(lines[i + 1], lines[i + 2])
     missing = set(WANTED) - set(sats)
     if missing:
-        raise SystemExit(f"Nema elemenata za: {sorted(missing)}")
+        raise SystemExit(f"No GP elements found for: {sorted(missing)}")
     return sats
 
 
@@ -86,7 +90,7 @@ def propagate(sat: Satrec, t_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     jd0, fr0 = jday(START.year, START.month, START.day, 0, 0, 0)
     err, r, v = sat.sgp4_array(np.full_like(t_s, jd0), fr0 + t_s / 86400)
     if np.any(err):
-        raise RuntimeError(f"SGP4 greška {int(err[err != 0][0])}")
+        raise RuntimeError(f"SGP4 error {int(err[err != 0][0])}")
     return np.asarray(r), np.asarray(v)
 
 
@@ -98,7 +102,7 @@ def ground_distance_km(lat1, lon1, lat2, lon2) -> np.ndarray:
 
 
 def solar_elevation_deg(when: datetime, lat: float, lon: float) -> float:
-    """Visina Sunca (NOAA aproksimacija), dovoljna za dan/noć."""
+    """Solar elevation (NOAA approximation); sufficient for a day/night flag."""
     doy = when.timetuple().tm_yday
     hour = when.hour + when.minute / 60 + when.second / 3600
     g = 2 * np.pi / 365 * (doy - 1 + (hour - 12) / 24)
@@ -130,7 +134,7 @@ def compute(snapshot: Path) -> tuple[pd.DataFrame, dict]:
             i = int(np.argmin(np.abs(t - p.max_s)))
             when = START + timedelta(seconds=float(t[i]))
             sun = solar_elevation_deg(when, BARIC.lat_deg, BARIC.lon_deg)
-            # Strana: Barič desno od pravca kretanja ako (v x r) . (b - s) > 0
+            # Side: Barič is right of the ground track if (v x r) . (site - sat) > 0
             vel_dir = v[i] / np.linalg.norm(v[i])
             right = np.cross(vel_dir, r[i] / np.linalg.norm(r[i]))
             site_eci = np.linalg.solve(
@@ -138,25 +142,25 @@ def compute(snapshot: Path) -> tuple[pd.DataFrame, dict]:
                           [-np.sin(theta[i]), np.cos(theta[i]), 0], [0, 0, 1]]),
                 look_site_ecef(),
             )
-            side = "desno" if np.dot(right, site_eci - r[i]) > 0 else "levo"
+            side = "right" if np.dot(right, site_eci - r[i]) > 0 else "left"
             in_swath = inst.min_offset_km <= offset[i] <= inst.max_offset_km
             if inst.right_looking:
-                in_swath &= side == "desno"
+                in_swath &= side == "right"
             if inst.daylight_only:
                 in_swath &= sun > 0
             rows.append({
-                "satelit": name,
+                "satellite": name,
                 "instrument": inst.name,
-                "vreme_utc": when.strftime("%Y-%m-%d %H:%M:%S"),
-                "vreme_lokalno": when.astimezone(LOCAL).strftime("%Y-%m-%d %H:%M"),
-                "max_elevacija_deg": round(p.max_el_deg, 1),
-                "udaljenost_od_nadira_km": round(float(offset[i])),
-                "strana": side,
-                "pravac": "uzlazni" if v[i][2] > 0 else "silazni",
-                "sunce_deg": round(sun, 1),
-                "barič_u_traci": bool(in_swath),
+                "time_utc": when.strftime("%Y-%m-%d %H:%M:%S"),
+                "time_local": when.astimezone(LOCAL).strftime("%Y-%m-%d %H:%M"),
+                "max_elevation_deg": round(p.max_el_deg, 1),
+                "nadir_offset_km": round(float(offset[i])),
+                "side": side,
+                "direction": "ascending" if v[i][2] > 0 else "descending",
+                "sun_elevation_deg": round(sun, 1),
+                "in_swath": bool(in_swath),
             })
-    df = pd.DataFrame(rows).sort_values("vreme_utc").reset_index(drop=True)
+    df = pd.DataFrame(rows).sort_values("time_utc").reset_index(drop=True)
     return df, {"t": t, "tracks": tracks}
 
 
@@ -169,7 +173,7 @@ def to_czml(df: pd.DataFrame, data: dict, sample_every: int = 6) -> list[dict]:
     iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
     interval = f"{iso(START)}/{iso(END)}"
     doc = [{
-        "id": "document", "name": "Ko je gledao Barič", "version": "1.0",
+        "id": "document", "name": "Satellite passes over Barič", "version": "1.0",
         "clock": {"interval": interval, "currentTime": iso(START),
                   "multiplier": 60, "range": "LOOP_STOP", "step": "SYSTEM_CLOCK_MULTIPLIER"},
     }, {
@@ -182,13 +186,13 @@ def to_czml(df: pd.DataFrame, data: dict, sample_every: int = 6) -> list[dict]:
     for name, ecef in data["tracks"].items():
         pos = (ecef[::sample_every] * 1000).round(1)
         samples = np.column_stack([t, pos]).ravel().tolist()
-        sat_passes = df[(df.satelit == name) & df["barič_u_traci"]]
-        desc = "<br>".join(f"{r.vreme_lokalno} ({r.vreme_utc} UTC), {r.udaljenost_od_nadira_km} km"
-                           for r in sat_passes.itertuples()) or "Barič nije bio u traci snimanja / Barič was not in the swath"
+        sat_passes = df[(df.satellite == name) & df["in_swath"]]
+        desc = "<br>".join(f"{r.time_local} ({r.time_utc} UTC), {r.nadir_offset_km} km"
+                           for r in sat_passes.itertuples()) or "Barič was not in the swath / Barič nije bio u traci snimanja"
         doc.append({
             "id": name, "name": name, "availability": interval,
-            "description": f"<b>{name}</b><br>Kada je Barič bio u traci snimanja (lokalno, UTC, udaljenost od nadira) / "
-                           f"When Barič was in the swath (local, UTC, distance from nadir):<br>{desc}",
+            "description": f"<b>{name}</b><br>When Barič was in the swath (local, UTC, distance from nadir) / "
+                           f"Kada je Barič bio u traci snimanja (lokalno, UTC, udaljenost od nadira):<br>{desc}",
             "position": {"epoch": iso(START), "referenceFrame": "FIXED",
                          "interpolationAlgorithm": "LAGRANGE", "interpolationDegree": 5,
                          "cartesian": samples},
@@ -205,11 +209,11 @@ def main(argv: list[str] | None = None) -> None:
     snapshot, out = Path(argv[0]), Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)
     df, data = compute(snapshot)
-    df.to_csv(out / "preleti_baric.csv", index=False)
-    seen = df[df["barič_u_traci"]]
-    seen.to_csv(out / "preleti_baric_u_traci.csv", index=False)
-    (out / "preleti_baric.czml").write_text(json.dumps(to_czml(df, data)))
-    print(f"{len(df)} preleta iznad horizonta, od toga {len(seen)} sa Baričem u traci")
+    df.to_csv(out / "baric_passes.csv", index=False)
+    seen = df[df["in_swath"]]
+    seen.to_csv(out / "baric_passes_in_swath.csv", index=False)
+    (out / "baric_passes.czml").write_text(json.dumps(to_czml(df, data)))
+    print(f"{len(df)} passes above the horizon, {len(seen)} with Barič inside the swath")
 
 
 if __name__ == "__main__":
