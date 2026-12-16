@@ -10,6 +10,15 @@ radar return decorrelates and coherence drops.
 Outputs: outputs/baric_coherence.png and outputs/baric_coherence.csv (mean
 coherence within 300 m of the FIRMS detection and in a 2-5 km ring), plus
 docs/data/coherence_loss_desc.png/.json for the web viewer when docs/data exists.
+
+SR: Pad koherencije Sentinel-1 oko Bariča (HyP3 INSAR_GAMMA, 40 m). Za svaku
+putanju poredi se par pre događaja (6 dana, bez očekivane promene) sa parom koji
+obuhvata događaj (6 dana, uključuje 12. decembar). Pad koherencije = pre - co:
+tamo gde su se teren ili objekti promenili (rušenje, požar, pomeren materijal),
+radarski odraz se dekoreliše i koherencija opada. Izlaz: outputs/baric_coherence.png
+i outputs/baric_coherence.csv (srednja koherencija u krugu od 300 m oko FIRMS
+detekcije i u prstenu 2-5 km), kao i sloj za pregledač
+docs/data/coherence_loss_desc.png/.json ako folder docs/data postoji.
 """
 
 import csv
@@ -24,8 +33,12 @@ import rasterio
 from pyproj import Transformer
 from rasterio.windows import from_bounds
 
-FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564  # NOAA-21 VIIRS, 12 Dec 10:34 UTC, high confidence
-HALF_M = 4000  # 8 x 8 km subset
+# Analysis centre: NOAA-21 VIIRS fire pixel, 12 Dec 10:34 UTC, high confidence.
+# SR: Centar analize: NOAA-21 VIIRS vatreni piksel, 12. 12. u 10:34 UTC, visoka pouzdanost.
+FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564
+HALF_M = 4000  # half-width of the 8 x 8 km subset / polovina širine isečka 8 x 8 km
+# Track -> (pre-event pair, co-event pair), matched by date substrings in HyP3 file names.
+# SR: Putanja -> (par pre događaja, par preko događaja), prema datumima u imenima HyP3 fajlova.
 PAIRS = {
     "descending 153": ("20261201T044530_20261207T044543", "20261207T044543_20261213T044536"),
     "ascending 175": ("20261202T163238_20261208T163300", "20261208T163300_20261214T163238"),
@@ -33,14 +46,22 @@ PAIRS = {
 
 
 def crop(path: str, x: float, y: float) -> tuple[np.ndarray, tuple]:
+    """Read an 8 x 8 km window centred on (x, y) in the raster CRS; 0 becomes NaN.
+
+    SR: Čita prozor 8 x 8 km sa centrom u (x, y) u koordinatnom sistemu rastera; 0 postaje NaN.
+    """
     with rasterio.open(path) as ds:
         win = from_bounds(x - HALF_M, y - HALF_M, x + HALF_M, y + HALF_M, ds.transform)
         a = ds.read(1, window=win, boundless=True, fill_value=0).astype(np.float32)
-    a[a <= 0] = np.nan  # 0 = no data / water
+    a[a <= 0] = np.nan  # 0 = no data or water / nema podataka ili voda
     return a, (x - HALF_M, x + HALF_M, y - HALF_M, y + HALF_M)
 
 
 def masks(shape: tuple[int, int], px_m: float = 40.0):
+    """Boolean masks for the 300 m circle and the 2-5 km ring around the window centre.
+
+    SR: Logičke maske za krug od 300 m i prsten 2-5 km oko centra prozora.
+    """
     yy, xx = np.indices(shape)
     cy, cx = (shape[0] - 1) / 2, (shape[1] - 1) / 2
     r = np.hypot(yy - cy, xx - cx) * px_m
@@ -49,7 +70,12 @@ def masks(shape: tuple[int, int], px_m: float = 40.0):
 
 def overlay(pre_f: str, co_f: str, x: float, y: float, png: Path) -> list[float]:
     """Write coherence loss as a transparent EPSG:4326 PNG overlay for CesiumJS.
-    Returns [west, south, east, north] in degrees."""
+
+    Returns [west, south, east, north] in degrees.
+
+    SR: Upisuje pad koherencije kao providnu PNG sliku u EPSG:4326 za CesiumJS.
+    Vraća [zapad, jug, istok, sever] u stepenima.
+    """
     from rasterio.transform import from_origin
     from rasterio.warp import Resampling, calculate_default_transform, reproject
 
@@ -66,13 +92,17 @@ def overlay(pre_f: str, co_f: str, x: float, y: float, png: Path) -> list[float]
     reproject(drop, dst, src_transform=src_t, src_crs=src_crs, dst_transform=dst_t,
               dst_crs="EPSG:4326", resampling=Resampling.nearest, src_nodata=-9, dst_nodata=-9)
     rgba = plt.get_cmap("RdBu_r")(np.clip((dst + 0.6) / 1.2, 0, 1))
-    rgba[..., 3] = np.where(dst > 0.3, 0.75, 0)  # show strong loss only, rest transparent
+    rgba[..., 3] = np.where(dst > 0.3, 0.75, 0)  # strong loss only / samo jak pad, ostalo providno
     plt.imsave(png, rgba)
     west, north = dst_t.c, dst_t.f
     return [west, north + dst_t.e * dh, west + dst_t.a * dw, north]
 
 
 def main(argv: list[str] | None = None) -> None:
+    """CLI: python -m baric.coherence <corr_dir> <output_dir>.
+
+    SR: Komandna linija: python -m baric.coherence <folder_corr> <izlazni_folder>.
+    """
     argv = sys.argv[1:] if argv is None else argv
     corr_dir, out = Path(argv[0]), Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)

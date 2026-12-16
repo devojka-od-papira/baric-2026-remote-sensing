@@ -20,6 +20,15 @@ a local .env file (git-ignored, never committed):
     python -m baric.meteosat analyze seviri       # BT time series and animation in outputs/
     python -m baric.meteosat download li          # MTG LI flashes for the same night
     python -m baric.meteosat analyze li           # flashes within 100 km of Barič
+
+SR: Noć događaja iz geostacionarne orbite (EUMETSAT). SEVIRI (Meteosat, 15 min,
+3 km) i FCI (MTG-I1, 10 min, 1-2 km): kanal 3,9 µm je osetljiv na toplotno
+zračenje požara, a 10,8 µm služi kao pozadina. Za svaki snimak izdvaja se
+temperatura sjaja (BT) na Bariču i u okolnom prstenu, iz čega nastaju vremenska
+serija i animirani isečak. Bljeskovi MTG LI (Lightning Imager) izdvajaju se u
+krugu LI_RADIUS_KM oko Bariča. Pristup je preko EUMETSAT Data Store-a; ključevi
+se čitaju iz okruženja ili iz lokalnog fajla .env, koji je u .gitignore i nikad
+se ne objavljuje. Komande su iste kao gore.
 """
 
 import math
@@ -29,23 +38,35 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-LAT, LON = 44.6548, 20.2656  # FIRMS detection, 12 Dec 10:34 UTC
-# First explosions were reported shortly after 03:00 local time (02:00 UTC); window starts 30 min earlier
+# Analysis point: NOAA-21 VIIRS fire pixel, 12 Dec 10:34 UTC.
+# SR: Tačka analize: NOAA-21 VIIRS vatreni piksel, 12. 12. u 10:34 UTC.
+LAT, LON = 44.6548, 20.2656
+# First explosions were reported shortly after 03:00 local time (02:00 UTC); the window starts 30 min earlier.
+# SR: Prve eksplozije prijavljene su nešto posle 03:00 po lokalnom vremenu (02:00 UTC); prozor počinje pola sata ranije.
 START = datetime(2026, 12, 12, 1, 30, tzinfo=timezone.utc)
 END = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
+# Paths relative to the repository root. / Putanje relativne u odnosu na koren repozitorijuma.
 DATA = Path("data/meteosat")
 OUT = Path("outputs")
 DOCS = Path("docs/data")
+# EUMETSAT Data Store collection IDs. / ID-jevi kolekcija u EUMETSAT Data Store-u.
 COLLECTIONS = {
     "seviri": "EO:EUM:DAT:MSG:HRSEVIRI",  # MSG 0°, 15 min, native
     "fci": "EO:EUM:DAT:0662",             # MTG FCI L1c FDHSI 0°, 10 min
     "li": "EO:EUM:DAT:0691",              # MTG LI L2 Lightning Flashes
 }
-LI_RADIUS_KM = 100
-BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat subset for figures
+LI_RADIUS_KM = 100  # LI search radius around Barič / radijus pretrage LI oko Bariča
+BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat subset for figures / isečak za slike
 
 
 def credentials() -> tuple[str, str]:
+    """EUMETSAT API key and secret from the environment or a local .env file.
+
+    Values already set in the environment take precedence over .env.
+
+    SR: EUMETSAT API ključ i tajna iz okruženja ili iz lokalnog fajla .env.
+    Vrednosti koje su već postavljene u okruženju imaju prednost nad .env.
+    """
     env = Path(".env")
     if env.exists():
         for line in env.read_text().splitlines():
@@ -59,11 +80,16 @@ def credentials() -> tuple[str, str]:
 
 
 def datastore():
+    """Authenticated eumdac DataStore client. / Prijavljen eumdac DataStore klijent."""
     import eumdac
     return eumdac.DataStore(eumdac.AccessToken(credentials()))
 
 
 def list_collections() -> None:
+    """Print SEVIRI, FCI and LI collections visible to this account.
+
+    SR: Ispisuje SEVIRI, FCI i LI kolekcije dostupne ovom nalogu.
+    """
     ds = datastore()
     for c in ds.collections:
         t = str(c.title)
@@ -72,7 +98,11 @@ def list_collections() -> None:
 
 
 def diagnose() -> None:
-    """Locate download failures: library version, URL, redirects and per-collection HTTP status."""
+    """Locate download failures: library version, URL, redirects and per-collection HTTP status.
+
+    SR: Pronalazi uzrok neuspelog preuzimanja: verzija biblioteke, URL, preusmerenja i
+    HTTP status po kolekciji.
+    """
     import eumdac
     import requests
     ds = datastore()
@@ -97,17 +127,24 @@ def diagnose() -> None:
 
 
 def fci_chunks(lat: float = LAT, lon: float = LON, n_chunks: int = 40, lines: int = 5568) -> list[int]:
-    """Which of the 40 FCI segments (south to north) covers Barič, plus its neighbours."""
+    """Which of the 40 FCI segments (south to north) covers Barič, plus its neighbours.
+
+    SR: Koji od 40 FCI segmenata (od juga ka severu) pokriva Barič, zajedno sa susedima.
+    """
     from pyproj import Proj
     h = 35_786_400.0
     p = Proj(proj="geos", h=h, lon_0=0, sweep="y", ellps="WGS84")
     _, y = p(lon, lat)
-    line_from_south = lines / 2 + y / (h * 5.58871e-5 * 1)  # ~2 km at nadir
+    line_from_south = lines / 2 + y / (h * 5.58871e-5 * 1)  # ~2 km at nadir / ~2 km u nadiru
     c = math.ceil(line_from_south / (lines / n_chunks))
     return [k for k in (c - 1, c, c + 1) if 1 <= k <= n_chunks]
 
 
 def _forbidden(exc: Exception) -> bool:
+    """True if the error looks like an HTTP 403 / authorisation refusal.
+
+    SR: True ako greška liči na HTTP 403, odnosno odbijen pristup.
+    """
     return "403" in str(exc) or "Unauthorised" in str(exc) or "Forbidden" in str(exc)
 
 
@@ -115,19 +152,32 @@ FORBIDDEN_HELP = """
 EUMETSAT refuses the download (HTTP 403) although search works. The account most
 likely has no active licence for this data yet. Open https://user.eumetsat.int,
 accept the Data Licence / Terms and Conditions in your profile, wait a few minutes
-and run again. The API keys themselves are valid and do not need to change."""
+and run again. The API keys themselves are valid and do not need to change.
+
+EUMETSAT odbija preuzimanje (HTTP 403), iako pretraga radi. Nalog verovatno još
+nema aktivnu licencu za ove podatke. Na https://user.eumetsat.int prihvatite
+Data Licence / Terms and Conditions u profilu, sačekajte nekoliko minuta i
+pokrenite ponovo. API ključevi su ispravni i ne treba ih menjati."""
 
 
 def download(kind: str) -> None:
+    """Download one product type (seviri, fci, li) with a clear message on HTTP 403.
+
+    SR: Preuzima jednu vrstu proizvoda (seviri, fci, li), uz jasnu poruku pri HTTP 403.
+    """
     try:
         _download(kind)
-    except Exception as exc:  # e.g. eumdac.product.ProductError
+    except Exception as exc:  # e.g. / npr. eumdac.product.ProductError
         if _forbidden(exc):
             raise SystemExit(f"{exc}\n{FORBIDDEN_HELP}")
         raise
 
 
 def _download(kind: str) -> None:
+    """Search the time window and save products to data/meteosat/<kind>/, skipping existing files.
+
+    SR: Pretražuje vremenski prozor i čuva proizvode u data/meteosat/<kind>/, preskačući postojeće.
+    """
     ds = datastore()
     coll = ds.get_collection(COLLECTIONS[kind])
     out = DATA / kind
@@ -145,7 +195,8 @@ def _download(kind: str) -> None:
                     dst.write(block)
             print("  ", prod.sensing_start.strftime("%H:%M"), target.name[:60], flush=True)
         else:
-            # FCI: the full disk has 40 segments; keep only those around Barič plus the TRAIL file
+            # FCI: the full disk has 40 segments; keep only those around Barič plus the TRAIL file.
+            # SR: Ceo disk FCI ima 40 segmenata; zadržavamo samo one oko Bariča i TRAIL fajl.
             pdir = out / str(prod)
             pdir.mkdir(exist_ok=True)
             for entry in prod.entries:
@@ -160,6 +211,10 @@ def _download(kind: str) -> None:
 
 
 def scenes(kind: str):
+    """Yield satpy Scenes with their (MIR 3.9 µm, TIR 10.8 µm) channel names.
+
+    SR: Vraća satpy scene i nazive kanala (MIR 3,9 µm, TIR 10,8 µm).
+    """
     from satpy import Scene
     base = DATA / kind
     if kind == "seviri":
@@ -181,6 +236,10 @@ def analyze_li() -> None:
     LI is an optical sensor that records any bright transient seen from orbit, so an
     isolated flash on a night without thunderstorms may come from an explosion
     rather than lightning.
+
+    SR: Bljeskovi MTG LI u krugu LI_RADIUS_KM oko Bariča i najbliža aktivnost van njega.
+    LI je optički senzor koji beleži svaki jak kratkotrajni bljesak viđen iz orbite, pa
+    izolovan bljesak u noći bez grmljavine može poticati od eksplozije, a ne od munje.
     """
     import csv
     import io
@@ -240,6 +299,10 @@ def analyze_li() -> None:
 
 
 def analyze(kind: str) -> None:
+    """BT time series (CSV, PNG) and animated 3.9 µm anomaly (GIF); kind 'li' runs analyze_li.
+
+    SR: Vremenska serija BT (CSV, PNG) i animacija anomalije na 3,9 µm (GIF); za 'li' poziva analyze_li.
+    """
     if kind == "li":
         return analyze_li()
     import csv
@@ -253,7 +316,7 @@ def analyze(kind: str) -> None:
     lons, lats = area.get_lonlats()
     iy, ix = np.unravel_index(np.argmin((lats - LAT) ** 2 + (lons - LON) ** 2), lats.shape)
     dist = np.hypot((lats - LAT) * 111, (lons - LON) * 111 * math.cos(math.radians(LAT)))
-    ring = (dist > 20) & (dist < 60)
+    ring = (dist > 20) & (dist < 60)  # background ring, km / prsten za pozadinu, km
 
     rows, frames = [], []
     for scn, (mir, tir) in scenes(kind):
@@ -290,7 +353,8 @@ def analyze(kind: str) -> None:
     ax.legend()
     fig.savefig(OUT / f"baric_{kind}_night.png", dpi=130)
 
-    # Animated subset: 3.9 µm anomaly relative to background
+    # Animated subset: 3.9 µm anomaly relative to background.
+    # SR: Animirani isečak: anomalija na 3,9 µm u odnosu na pozadinu.
     from matplotlib.animation import FuncAnimation, PillowWriter
     fig, ax = plt.subplots(figsize=(6, 5.5), constrained_layout=True)
     im = ax.imshow(frames[0][1], extent=(BBOX[0], BBOX[2], BBOX[1], BBOX[3]),
@@ -310,6 +374,7 @@ def analyze(kind: str) -> None:
 
 
 if __name__ == "__main__":
+    # CLI dispatch / Izbor komande
     cmd = sys.argv[1]
     kind = sys.argv[2] if len(sys.argv) > 2 else "seviri"
     {"collections": lambda: list_collections(), "diagnose": lambda: diagnose(),
