@@ -8,7 +8,8 @@ na tlu (rušenje, izgorele površine, nasip).
     # Earthdata token: urs.earthdata.nasa.gov -> Generate Token; skripta ga traži pri pokretanju
     python -m baric.hyp3_jobs submit      # pošalje poslove (besplatni krediti)
     python -m baric.hyp3_jobs rtc         # amplituda pre/posle (RTC 10 m)
-    python -m baric.hyp3_jobs download    # preuzme gotove u data/hyp3/
+    python -m baric.hyp3_jobs download    # preuzme gotove u data/hyp3/ (već preuzete preskače)
+    python -m baric.hyp3_jobs download rtc  # samo RTC
 
 Scenski parovi su iz ASF pretrage (archive/catalog/). Prelet posle događaja
 na silaznoj putanji 153 je S1C 13.12. u 04:45 UTC, na uzlaznoj 175 S1C 14.12.
@@ -78,16 +79,24 @@ def submit() -> None:
     print(batch)
 
 
-def download(out: Path = Path("data/hyp3")) -> None:
+def download(prefix: str = PROJECT, out: Path = Path("data/hyp3")) -> None:
+    """Preuzme gotove poslove čije ime počinje sa prefix; već preuzete preskače."""
     import hyp3_sdk
     hyp3 = hyp3_sdk.HyP3(prompt="token")
-    batch = hyp3.find_jobs()
-    batch = hyp3_sdk.Batch([j for j in batch if (j.name or "").startswith(PROJECT)])
-    batch = hyp3.watch(batch)
+    jobs = [j for j in hyp3.find_jobs() if (j.name or "").startswith(prefix)]
+    todo = [j for j in jobs if not all((out / f["filename"]).exists() for f in (j.files or []))
+            or not j.succeeded()]
+    print(f"{len(jobs)} poslova, za preuzimanje {len(todo)}")
+    if not todo:
+        return
+    batch = hyp3.watch(hyp3_sdk.Batch(todo))
     out.mkdir(parents=True, exist_ok=True)
     batch.download_files(out)
 
 
 if __name__ == "__main__":
-    {"submit": submit, "rtc": submit_rtc, "download": download,
-     "search": search_post_event}[sys.argv[1]]()
+    cmd = sys.argv[1]
+    if cmd == "download":
+        download(f"{PROJECT}-rtc" if sys.argv[2:] == ["rtc"] else PROJECT)
+    else:
+        {"submit": submit, "rtc": submit_rtc, "search": search_post_event}[cmd]()
