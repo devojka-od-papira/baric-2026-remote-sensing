@@ -6,7 +6,7 @@ NBR = (B8A - B12) / (B8A + B12), dNBR = NBR_pre - NBR_posle.
 Pikseli su maskirani ako su na bilo kom datumu oblak, senka, sneg, voda ili
 bez podataka (SCL se vraća iz boja standardne palete).
 
-    python -m baric.s2_burn data/s2 outputs/ [docs/data]
+    python -m baric.s2_burn data/s2 outputs/ [docs/data] [datum_pre]
 """
 
 import csv
@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 
-PRE, POST = "2026-12-01", "2026-12-13"  # 1. 12. je 86% pod snegom: zameni čistim datumom
+PRE, POST = "2026-11-24", "2026-12-13"  # 1. 12. je 86% pod snegom; 21. 11. je kontrola
 FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564
 
 # Paleta SCL u Copernicus Browser-u (Sentinel Hub skripta) -> klasa
@@ -54,12 +54,32 @@ def load(path: Path) -> dict:
         scl, _ = read_band(zf, "Scene_classification")
         with zf.open(next(n for n in zf.namelist() if "B12_(Raw)" in n)) as f, \
                 rasterio.MemoryFile(f.read()) as mem, mem.open() as ds:
-            bands["bounds"], bands["transform"] = ds.bounds, ds.transform
+            bands["bounds"], bands["transform"], bands["crs"] = ds.bounds, ds.transform, ds.crs
     bands["scl"] = scl_classes(scl)
     b8, b12 = bands["B8A"], bands["B12"]
     with np.errstate(invalid="ignore", divide="ignore"):
         bands["nbr"] = (b8 - b12) / (b8 + b12)
     return bands
+
+
+def align(d: dict, ref: dict) -> dict:
+    """Prebaci sve slojeve na mrežu ref (izvozi iz Browser-a mogu biti malo pomereni)."""
+    from rasterio.warp import Resampling, reproject
+
+    if d["transform"] == ref["transform"] and d["B12"].shape == ref["B12"].shape:
+        return d
+    out = dict(ref)
+    for k in ("B02", "B03", "B04", "B8A", "B12", "scl"):
+        src = d[k].astype(np.float32)
+        dst = np.full(ref["B12"].shape, np.nan, np.float32)
+        reproject(src, dst, src_transform=d["transform"], src_crs=d["crs"],
+                  dst_transform=ref["transform"], dst_crs=ref["crs"],
+                  resampling=Resampling.nearest if k == "scl" else Resampling.bilinear,
+                  dst_nodata=np.nan)
+        out[k] = np.nan_to_num(dst, nan=0).astype(int) if k == "scl" else dst
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out["nbr"] = (out["B8A"] - out["B12"]) / (out["B8A"] + out["B12"])
+    return out
 
 
 def rgb(d: dict) -> np.ndarray:
@@ -69,9 +89,11 @@ def rgb(d: dict) -> np.ndarray:
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     src, out = Path(argv[0]), Path(argv[1])
-    docs = Path(argv[2]) if len(argv) > 2 else None
+    docs = Path(argv[2]) if len(argv) > 2 and argv[2] != "-" else None
     out.mkdir(parents=True, exist_ok=True)
-    pre, post = load(src / f"baric_{PRE}_raw.zip"), load(src / f"baric_{POST}_raw.zip")
+    pre_date = argv[3] if len(argv) > 3 else PRE
+    pre = load(src / f"baric_{pre_date}_raw.zip")
+    post = align(load(src / f"baric_{POST}_raw.zip"), pre)
     bad = np.isin(pre["scl"], list(SCL_BAD)) | np.isin(post["scl"], list(SCL_BAD))
     dnbr = pre["nbr"] - post["nbr"]
     dnbr[bad] = np.nan
@@ -91,7 +113,7 @@ def main(argv: list[str] | None = None) -> None:
                       "dNBR_p90": round(float(np.nanpercentile(dnbr[m], 90)), 3),
                       "udeo_maskiran": round(float(bad[m].mean()), 2)})
     for cls, nm in SCL_NAMES.items():
-        stats.append({"zona": f"SCL {PRE}: {nm}", "dNBR_srednje": "", "dNBR_p90": "",
+        stats.append({"zona": f"SCL {pre_date}: {nm}", "dNBR_srednje": "", "dNBR_p90": "",
                       "udeo_maskiran": round(float((pre["scl"] == cls).mean()), 3)})
     # Najjači kontinualni pad u 1 km oko FIRMS tačke
     win = r_m <= 1000
@@ -105,10 +127,10 @@ def main(argv: list[str] | None = None) -> None:
 
     fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), constrained_layout=True)
     panels = (
-        (rgb(pre), f"Prave boje {PRE}", None, None, None),
+        (rgb(pre), f"Prave boje {pre_date}", None, None, None),
         (rgb(post), f"Prave boje {POST}", None, None, None),
         (np.where(bad, np.nan, dnbr), "dNBR (pre − posle), maskirano", "RdYlGn_r", -0.5, 0.8),
-        (pre["nbr"], f"NBR {PRE}", "RdYlGn", -0.5, 0.8),
+        (pre["nbr"], f"NBR {pre_date}", "RdYlGn", -0.5, 0.8),
         (post["nbr"], f"NBR {POST}", "RdYlGn", -0.5, 0.8),
         (bad.astype(float), "maska (oblak/senka/sneg/voda na bilo kom datumu)", "Greys", 0, 1),
     )
@@ -119,8 +141,9 @@ def main(argv: list[str] | None = None) -> None:
         if cmap and t.startswith(("dNBR", "NBR")):
             fig.colorbar(im, ax=ax, shrink=0.8)
     fig.suptitle("Barič: Sentinel-2 L2A pre i posle (krug: FIRMS 12. 12. 10:34 UTC)", fontsize=11)
-    fig.savefig(out / "s2_dnbr_baric.png", dpi=120)
-    with open(out / "s2_dnbr_baric.csv", "w", newline="") as f:
+    tag = f"{pre_date}_{POST}"
+    fig.savefig(out / f"s2_dnbr_baric_{tag}.png", dpi=120)
+    with open(out / f"s2_dnbr_baric_{tag}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=stats[0].keys())
         w.writeheader()
         w.writerows(stats)
@@ -132,7 +155,7 @@ def main(argv: list[str] | None = None) -> None:
         (docs / "s2_dnbr.json").write_text(json.dumps({"bounds": [b.left, b.bottom, b.right, b.top]}))
     snow = float((pre["scl"] == 11).mean())
     if snow > 0.3:
-        print(f"UPOZORENJE: {PRE} je {snow:.0%} pod snegom; dNBR nije upotrebljiv, izaberi drugi datum pre.")
+        print(f"UPOZORENJE: {pre_date} je {snow:.0%} pod snegom; dNBR nije upotrebljiv, izaberi drugi datum pre.")
     pv = post["nbr"].copy()
     pv[np.isin(post["scl"], list(SCL_BAD))] = np.nan
     stats.append({"zona": f"NBR {POST}: krug 300 m / prsten 1-3 km",

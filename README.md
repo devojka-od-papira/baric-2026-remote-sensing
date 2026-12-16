@@ -46,6 +46,8 @@ Katalozi su u `archive/catalog/` (ASF za Sentinel-1 SLC, Copernicus Data Space z
 
 Koherencija: `PYTHONPATH=src python -m baric.hyp3_jobs submit`, pa `download`, zatim `PYTHONPATH=src python -m baric.coherence data/hyp3/corr outputs/` (`outputs/koherencija_baric.png`). Prvi rezultat: koherencija je 7-14. 12. pala na celom isečku (verovatno vreme ili tlo), na lokaciji nešto više nego u okolini; to samo nije dokaz štete.
 
+Sentinel-2 dNBR: `PYTHONPATH=src python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24` (kontrola: `... outputs - 2026-11-21`). 1. 12. je 86% pod snegom i ne koristi se. Najjači dNBR (0,93-0,98) je na 44,6558 N, 20,2632 E, uz istočni deo kompleksa, oko 2,3 ha kontinualno iznad 0,27; isto mesto za oba datuma pre.
+
 ## Faza 5: 3D
 
 `docs/` je CesiumJS pregledač (preleti iz CZML-a i FIRMS tačke). Lokalno:

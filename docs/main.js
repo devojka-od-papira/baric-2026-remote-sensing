@@ -59,10 +59,19 @@ const coh = fetch("data/koherencija_pad_silazna.json").then((r) => r.json()).the
   return layer;
 });
 
+// Sentinel-2 dNBR (baric.s2_burn): žuto-crveno = dNBR > 0,27, oblaci/sneg/voda maskirani
+const dnbr = fetch("data/s2_dnbr.json").then((r) => r.json()).then(({ bounds }) =>
+  viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
+    url: "data/s2_dnbr.png",
+    rectangle: Cesium.Rectangle.fromDegrees(...bounds),
+    tileWidth: 256, tileHeight: 256,
+  })));
+
 const bind = (id, fn) => document.getElementById(id).addEventListener("change", (ev) => fn(ev.target.checked));
 bind("layer-sats", (on) => sats.then((ds) => (ds.show = on)));
 bind("layer-firms", (on) => firms.then((ds) => (ds.show = on)));
 bind("layer-coh", (on) => coh.then((l) => (l.show = on)));
+bind("layer-dnbr", (on) => dnbr.then((l) => (l.show = on)));
 bind("layer-osm", (on) => (osm.show = on));
 document.getElementById("go-baric").onclick = flyBaric;
 document.getElementById("go-globe").onclick = flyGlobe;
