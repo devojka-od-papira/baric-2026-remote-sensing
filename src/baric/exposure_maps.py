@@ -9,6 +9,7 @@ outputs/baric_exposure_map.html.
 from __future__ import annotations
 
 import sys
+from html import escape
 from pathlib import Path
 
 import geopandas as gpd
@@ -42,6 +43,12 @@ SOURCE_NOTE = (
     "2020 estimate);\nterrain: Copernicus DEM GLO-30 © DLR/Airbus, ESA; fire: NASA FIRMS VIIRS "
     "NOAA-21, 12 Dec 2026 10:34 UTC. Figures show exposure, not estimates of casualties or damage."
 )
+
+
+def _name(feature, default: str) -> str:
+    """Facility name, or default when the name is missing (None or NaN)."""
+    n = feature["name"]
+    return n if isinstance(n, str) and n else default
 
 
 def _label(r: int) -> str:
@@ -102,7 +109,7 @@ def static_map(r: dict, path: Path, pad: float = 2600) -> None:
     for _, f in fac[fac.category.isin(["school", "kindergarten"])].iterrows():
         d = f.geometry.distance(site)
         if d <= RINGS_M[-1]:
-            ax.annotate(f"{f['name'] or f.category}\n{d:.0f} m from site boundary",
+            ax.annotate(f"{_name(f, FACILITY_STYLE[f.category][2])}\n{d:.0f} m from site boundary",
                         (f.geometry.x, f.geometry.y), xytext=LABEL_OFFSET[f.category],
                         textcoords="offset points", fontsize=8.5, color=TEXT, zorder=10,
                         ha="left" if LABEL_OFFSET[f.category][0] > 0 else "right",
@@ -201,15 +208,15 @@ def interactive_map(r: dict, path: Path) -> None:
     for _, d in r["det"].iterrows():
         folium.CircleMarker([d.latitude, d.longitude], radius=7, color="white",
                             fill_color=SITE_COLOR, fill_opacity=1,
-                            tooltip=f"{d.satellite} {d.acq_date} {int(d.acq_time):04d} UTC, "
-                                    f"FRP {d.frp} MW, {d.confidence}").add_to(fg)
+                            tooltip=escape(f"{d.satellite} {d.acq_date} {int(d.acq_time):04d} UTC, "
+                                           f"FRP {d.frp} MW, {d.confidence}")).add_to(fg)
     fg.add_to(m)
     fg = folium.FeatureGroup(name="Sensitive facilities")
     fac = r["facilities"].assign(d=lambda f: f.distance(r["site"]))
     for _, f in fac.to_crs("EPSG:4326").iterrows():
         folium.CircleMarker([f.geometry.y, f.geometry.x], radius=5, color="#191919",
                             fill_color="#ffffff", fill_opacity=1, weight=2,
-                            tooltip=f"{FACILITY_STYLE[f.category][2]}: {f['name'] or 'unnamed'}"
+                            tooltip=f"{escape(FACILITY_STYLE[f.category][2])}: {escape(_name(f, 'unnamed'))}"
                                     f"<br>{f.d:.0f} m from site boundary").add_to(fg)
     fg.add_to(m)
     folium.LayerControl(collapsed=False).add_to(m)

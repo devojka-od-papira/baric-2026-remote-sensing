@@ -180,8 +180,10 @@ tačke požara, nalazi se u istoj tabeli.
 
 Najbliža škola (OŠ „14. oktobar“) je oko 365 m od granice kompleksa, a najbliži
 vrtić oko 641 m; najbliža zdravstvena ustanova je oko 2,9 km dalje, u Obrenovcu.
-Kompleks i naselje leže u ravnici Save (oko 65–80 m nadmorske visine), bez reljefa
-između njih; brda počinju južno od naselja.
+Kompleks i deo naselja uz njega leže u ravnici Save (oko 65–80 m nadmorske visine u
+modelu površine), bez uzvišenja između lokacije i najbližih kuća. Veće maksimalne
+visine u tabeli (do oko 150–210 m) potiču od brda južno od naselja i od zgrada i
+krošnji u modelu površine.
 
 ![Mapa izloženosti](outputs/baric_exposure_map.png)
 

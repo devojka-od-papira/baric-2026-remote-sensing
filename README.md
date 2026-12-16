@@ -181,9 +181,11 @@ A second set of zones around the FIRMS fire location is in the same table.
 
 The nearest school (OŠ „14. oktobar“) is about 365 m from the site boundary and
 the nearest kindergarten about 641 m; the nearest healthcare facility is about
-2.9 km away in Obrenovac. The complex and the village lie on the flat Sava
-floodplain (about 65–80 m a.s.l.), with no terrain between them; the hills begin
-south of the village.
+2.9 km away in Obrenovac. The complex and the
+adjacent part of the village lie on the Sava floodplain (about 65–80 m a.s.l. in the
+surface model), with no rising ground between the site and the nearest houses. The
+higher zone maxima in the table (up to about 150–210 m) come from the hills south of
+the village and from buildings and trees in the surface model.
 
 ![Exposure map](outputs/baric_exposure_map.png)
 

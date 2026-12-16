@@ -11,7 +11,8 @@ Zones are built in two ways:
   * from the boundary of the complex (OSM land use), excluding the complex itself,
     as in land-use planning around hazardous sites (Seveso III, Art. 13);
   * from the fire location, the FRP-weighted centroid of the FIRMS VIIRS
-    detections of 12 Dec 2026, including the complex.
+    detections of 12 Dec 2026 (in the current archive: two NOAA-21 pixels at
+    10:34 UTC), including the complex.
 
 Sources (all open, no account needed):
   * buildings, land use, places: Overture Maps Foundation, release OVERTURE_RELEASE
@@ -20,7 +21,7 @@ Sources (all open, no account needed):
     (~30 m, 2020 estimate, CC BY 4.0); an optional local GHSL GHS-POP raster can be
     added for comparison (ghsl_path);
   * terrain: Copernicus DEM GLO-30 (© DLR 2010-2014, © Airbus 2014-2018, ESA licence);
-  * fire location: NASA FIRMS VIIRS NOAA-21, archive/firms/.
+  * fire location: NASA FIRMS VIIRS, archive/firms/.
 
     python -m baric.exposure [outputs/]
 
@@ -97,11 +98,14 @@ def repo_root() -> Path:
 
 # ----------------------------------------------------------------------------- FIRMS
 def firms_detections(root: Path | None = None) -> gpd.GeoDataFrame:
-    """FIRMS detections from archive/firms/ inside BBOX on the event date."""
+    """FIRMS VIIRS (375 m) detections from archive/firms/ inside BBOX on the event date.
+
+    MODIS (1 km) files are skipped. Rolling 7-day snapshots overlap, so detections
+    repeated across snapshots are kept once."""
     root = root or repo_root()
     x0, y0, x1, y1 = BBOX
     frames = []
-    for f in sorted((root / "archive/firms").glob("*/*.csv")):
+    for f in sorted((root / "archive/firms").glob("*/*VIIRS*.csv")):
         df = pd.read_csv(f)
         df = df[df.longitude.between(x0, x1) & df.latitude.between(y0, y1)
                 & (df.acq_date == EVENT_DATE)]
@@ -109,7 +113,9 @@ def firms_detections(root: Path | None = None) -> gpd.GeoDataFrame:
             frames.append(df.assign(source_file=f.name))
     if not frames:
         raise FileNotFoundError(f"no FIRMS detections for {EVENT_DATE} in {root / 'archive/firms'}")
-    df = pd.concat(frames, ignore_index=True)
+    df = (pd.concat(frames, ignore_index=True)
+          .drop_duplicates(["latitude", "longitude", "acq_date", "acq_time", "satellite"])
+          .reset_index(drop=True))
     return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df.longitude, df.latitude),
                             crs="EPSG:4326")
 
