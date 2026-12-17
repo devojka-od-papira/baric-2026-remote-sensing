@@ -489,6 +489,11 @@ def analyze(kind: str) -> None:
     dist = np.hypot((lats - LAT) * 111, (lons - LON) * 111 * math.cos(math.radians(LAT)))
     ring = (dist > 20) & (dist < 60)  # background ring, km / prsten za pozadinu, km
 
+    import warnings
+    # Calibration divides by zero for space pixels outside the Earth disk; harmless here.
+    # SR: Kalibracija deli nulom za piksele svemira van diska Zemlje; ovde je bezopasno.
+    warnings.filterwarnings("ignore", message="divide by zero", category=RuntimeWarning)
+
     rows, frames = [], []
     for scn, (mir, tir) in scenes(kind):
         scn.load([mir, tir])
@@ -517,7 +522,9 @@ def analyze(kind: str) -> None:
     x = [r["time_utc"] for r in rows]
     ax.plot(x, [r["bt39_anomaly_K"] for r in rows], "o-", color="orangered", label="3.9 µm: Barič − background")
     ax.plot(x, [r["bt39_minus_bt108_K"] for r in rows], "s--", color="gray", label="3.9 − 10.8 µm at Barič")
-    ax.axvspan("03:00", "05:00", color="orange", alpha=0.08)
+    # Repeat cycles are labelled by their start; SEVIRI reaches Barič about 10 min later.
+    # SR: Ciklusi su označeni početkom; SEVIRI snima Barič oko 10 min kasnije.
+    ax.set_xlabel("repeat cycle start, UTC (Barič is scanned ~10 min later) / početak ciklusa")
     ax.set_ylabel("K")
     ax.set_title(f"{kind.upper()}: Barič, night of 12 December 2026 (UTC)")
     ax.tick_params(axis="x", rotation=60)
