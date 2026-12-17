@@ -489,6 +489,8 @@ def _native_hot_pixel(scn, mir: str, tir: str) -> dict:
     r0, c0 = max(row - 1, 0), max(col - 1, 0)
     w39 = da39[r0:row + 2, c0:col + 2].values.astype(float)
     w108 = da108[r0:row + 2, c0:col + 2].values.astype(float)
+    if np.isnan(w39).all():  # no valid data around Barič / nema ispravnih podataka oko Bariča
+        return {"ring": None, "bt39_K": None, "bt108_K": None, "scan_time_utc": None}
     rr, cc = np.unravel_index(np.nanargmax(w39), w39.shape)
     hr, hc = r0 + int(rr), c0 + int(cc)
     x, y = area.get_proj_coords(data_slice=(slice(hr, hr + 1), slice(hc, hc + 1)))
@@ -513,7 +515,11 @@ def _write_seviri_geojson(rows: list[dict], hot: list[dict]) -> None:
     """
     import json
     from datetime import timedelta
-    k = max(range(len(rows)), key=lambda i: rows[i]["bt39_minus_bt108_K"])
+    valid = [i for i in range(len(rows)) if hot[i]["ring"] and not math.isnan(rows[i]["bt39_minus_bt108_K"])]
+    if not valid:
+        print("No valid SEVIRI pixel at Barič; viewer layer not written.", file=sys.stderr)
+        return
+    k = max(valid, key=lambda i: rows[i]["bt39_minus_bt108_K"])
     c = hot[k]["ring"]
 
     def km(a, b):
@@ -538,7 +544,13 @@ def _write_seviri_geojson(rows: list[dict], hot: list[dict]) -> None:
                "geometry": {"type": "Polygon", "coordinates": [hot[k]["ring"]]}}
     DOCS.mkdir(parents=True, exist_ok=True)
     out = DOCS / "seviri_baric.geojson"
-    out.write_text(json.dumps({"type": "FeatureCollection", "features": [feature]}, indent=1))
+    def clean(v):  # NaN is not valid JSON / NaN nije ispravan JSON
+        if isinstance(v, float) and math.isnan(v):
+            return None
+        return [clean(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+    feature["properties"] = {key: clean(v) for key, v in props.items()}
+    out.write_text(json.dumps({"type": "FeatureCollection", "features": [feature]}, indent=1, allow_nan=False))
     print("Viewer layer / sloj za pregledač:", out)
 
 

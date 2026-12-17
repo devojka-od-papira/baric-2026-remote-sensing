@@ -28,7 +28,7 @@ const TEXT = {
                         `Okvir je ceo piksel od ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km: izvor je negde u njemu, ` +
                         `tačan položaj, veličina i temperatura izvora se ne mogu odrediti. Snimak je na 15 minuta. ` +
                         `Signal ne govori ništa o uzroku.<br>Anomalija po ciklusu (K): ` +
-                        p.series.map(([t, a]) => `${t} ${a > 0 ? "+" : ""}${a}`).join(", "),
+                        p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
     liLabel: "LI bljeskovi 02:40–02:44 UTC\n(krug = jedan LI piksel, ~8 km)",
     plant: "Prva iskra Namenska\n(najveća promena na Sentinel-2)",
     osm: "Podloga OpenStreetMap",
@@ -58,7 +58,7 @@ const TEXT = {
                         `The box is a whole pixel of ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km: the source is somewhere inside it; ` +
                         `its exact position, size and temperature cannot be determined. Images come every 15 minutes. ` +
                         `The signal says nothing about the cause.<br>Anomaly per cycle (K): ` +
-                        p.series.map(([t, a]) => `${t} ${a > 0 ? "+" : ""}${a}`).join(", "),
+                        p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
     liLabel: "LI flashes 02:40–02:44 UTC\n(circle = one LI pixel, ~8 km)",
     plant: "Prva iskra Namenska\n(largest Sentinel-2 change)",
     osm: "OpenStreetMap basemap",
