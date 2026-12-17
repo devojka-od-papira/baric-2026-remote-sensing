@@ -313,6 +313,22 @@ def download(kind: str) -> None:
         raise
 
 
+def _save(stream, target: Path) -> None:
+    """Write a download to <target>.part and rename it only when complete.
+
+    An interrupted or refused download therefore never leaves a broken file
+    under the final name.
+
+    SR: Upisuje preuzimanje u <target>.part i preimenuje ga tek kada je završeno,
+    pa prekinuto ili odbijeno preuzimanje ne ostavlja oštećen fajl pod konačnim imenom.
+    """
+    part = target.with_name(target.name + ".part")
+    with stream as src, open(part, "wb") as dst:
+        while block := src.read(1 << 20):
+            dst.write(block)
+    part.replace(target)
+
+
 def _download(kind: str) -> None:
     """Search the time window and save products to data/meteosat/<kind>/, skipping existing files.
 
@@ -328,11 +344,13 @@ def _download(kind: str) -> None:
     for prod in sorted(products, key=lambda p: p.sensing_start):
         if kind in ("seviri", "li"):
             target = out / f"{prod}.zip"
-            if target.exists():
+            if zipfile.is_zipfile(target):
                 continue
-            with prod.open() as src, open(target, "wb") as dst:
-                while block := src.read(1 << 20):
-                    dst.write(block)
+            if target.exists():
+                print("   re-downloading damaged file / ponovo preuzimam oštećen fajl:", target.name[:60])
+            _save(prod.open(), target)
+            if not zipfile.is_zipfile(target):
+                raise SystemExit(f"{target} is not a valid zip archive / nije ispravna zip arhiva.")
             print("  ", prod.sensing_start.strftime("%H:%M"), target.name[:60], flush=True)
         else:
             # FCI: the full disk has 40 segments; keep only those around Barič plus the TRAIL file.
@@ -344,9 +362,7 @@ def _download(kind: str) -> None:
                 keep = "TRAIL" in name or any(f"_{k:04d}.nc" in name for k in chunks)
                 if not keep or (pdir / name).exists():
                     continue
-                with prod.open(entry=entry) as src, open(pdir / name, "wb") as dst:
-                    while block := src.read(1 << 20):
-                        dst.write(block)
+                _save(prod.open(entry=entry), pdir / name)
             print("  ", pdir.name, sorted(p.name[-8:] for p in pdir.glob("*.nc")))
 
 
@@ -360,6 +376,10 @@ def scenes(kind: str):
     if kind == "seviri":
         for z in sorted(base.glob("*.zip")):
             nat = base / (z.stem + ".nat")
+            if not nat.exists() and not zipfile.is_zipfile(z):
+                print(f"skipping damaged file / preskačem oštećen fajl: {z.name[:60]} "
+                      f"(run / pokrenite: python -m baric.meteosat download {kind})", file=sys.stderr)
+                continue
             if not nat.exists():
                 with zipfile.ZipFile(z) as zf:
                     name = next(n for n in zf.namelist() if n.endswith(".nat"))
@@ -394,6 +414,10 @@ def analyze_li() -> None:
         raise SystemExit(f"No LI files in {DATA / 'li'}; run first: python -m baric.meteosat download li")
     for k, z in enumerate(zips, 1):
         n_before = len(rows)
+        if not zipfile.is_zipfile(z):
+            print(f"skipping damaged file / preskačem oštećen fajl: {z.name[:60]} "
+                  "(run / pokrenite: python -m baric.meteosat download li)", file=sys.stderr)
+            continue
         with zipfile.ZipFile(z) as zf:
             for name in zf.namelist():
                 if not name.endswith(".nc") or "TRAIL" in name.upper():
