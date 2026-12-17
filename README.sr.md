@@ -95,7 +95,7 @@ python -m baric.meteosat collections        # provera pristupa
 python -m baric.meteosat download li
 python -m baric.meteosat analyze li         # -> outputs/baric_li_night.csv, docs/data/li_baric.geojson
 python -m baric.meteosat download seviri    # ili fci
-python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif
+python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif, docs/data/seviri_baric.geojson
 python -m baric.meteosat diagnose           # ako preuzimanje vraća HTTP 403
 ```
 
@@ -158,7 +158,7 @@ Ulaz: izvozi iz Copernicus Browser-a `data/s2/baric_<datum>_raw.zip`. Scena od
 ### 5. 3D pregledač
 
 `docs/` je CesiumJS pregledač koji prikazuje putanje satelita iz CZML fajla, FIRMS
-detekcije, MTG LI bljeskove, pad koherencije Sentinel-1 i Sentinel-2 dNBR.
+detekcije, MTG LI bljeskove, SEVIRI piksel sa toplotnim signalom na 3,9 µm (obris celog piksela), pad koherencije Sentinel-1 i Sentinel-2 dNBR.
 Interfejs je dostupan na srpskom i engleskom (prekidač u panelu, ili `?lang=sr` /
 `?lang=en` u adresi).
 

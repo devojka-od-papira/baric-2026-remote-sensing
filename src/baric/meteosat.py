@@ -469,6 +469,79 @@ def analyze_li() -> None:
     print("Output:", path, "and", DOCS / "li_baric.geojson")
 
 
+def _native_hot_pixel(scn, mir: str, tir: str) -> dict:
+    """Hottest 3.9 µm native pixel in the 3 x 3 block around Barič: values, footprint, scan time.
+
+    The footprint is the pixel cell in the satellite projection converted to lon/lat,
+    so the map shows the real size of what the sensor resolved. The scan time is the
+    acquisition time of that image line when the reader provides it (`acq_time`).
+
+    SR: Najtopliji izvorni piksel na 3,9 µm u bloku 3 x 3 oko Bariča: vrednosti, obris i
+    vreme snimanja. Obris je ćelija piksela u projekciji satelita pretvorena u lon/lat, pa
+    mapa prikazuje stvarnu veličinu onoga što senzor razlikuje. Vreme je vreme snimanja te
+    linije, kada ga čitač daje (`acq_time`).
+    """
+    import numpy as np
+    from pyproj import Transformer
+    da39, da108 = scn[mir], scn[tir]
+    area = da39.attrs["area"]
+    col, row = (int(v) for v in area.get_array_indices_from_lonlat(LON, LAT))
+    r0, c0 = max(row - 1, 0), max(col - 1, 0)
+    w39 = da39[r0:row + 2, c0:col + 2].values.astype(float)
+    w108 = da108[r0:row + 2, c0:col + 2].values.astype(float)
+    rr, cc = np.unravel_index(np.nanargmax(w39), w39.shape)
+    hr, hc = r0 + int(rr), c0 + int(cc)
+    x, y = area.get_proj_coords(data_slice=(slice(hr, hr + 1), slice(hc, hc + 1)))
+    x, y = float(np.ravel(x)[0]), float(np.ravel(y)[0])
+    dx, dy = abs(area.pixel_size_x) / 2, abs(area.pixel_size_y) / 2
+    to_ll = Transformer.from_crs(area.crs, "EPSG:4326", always_xy=True)
+    ring = [[round(v, 5) for v in to_ll.transform(x + sx * dx, y + sy * dy)]
+            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+    scan = None
+    if "acq_time" in da39.coords:
+        t = np.ravel(da39.coords["acq_time"].values)[hr] if da39.coords["acq_time"].ndim else None
+        if t is not None and not np.isnat(t):
+            scan = str(np.datetime_as_string(t, unit="s"))
+    return {"ring": ring, "bt39_K": round(float(w39[rr, cc]), 2), "bt108_K": round(float(w108[rr, cc]), 2),
+            "scan_time_utc": scan}
+
+
+def _write_seviri_geojson(rows: list[dict], hot: list[dict]) -> None:
+    """Footprint of the hottest SEVIRI pixel at the peak cycle, for the viewer (docs/data).
+
+    SR: Obris najtoplijeg SEVIRI piksela u ciklusu sa najvećim signalom, za pregledač (docs/data).
+    """
+    import json
+    from datetime import timedelta
+    k = max(range(len(rows)), key=lambda i: rows[i]["bt39_minus_bt108_K"])
+    c = hot[k]["ring"]
+
+    def km(a, b):
+        return math.hypot((a[0] - b[0]) * 111.32 * math.cos(math.radians(LAT)), (a[1] - b[1]) * 110.57)
+
+    size_km = (round(km(c[0], c[1]), 1), round(km(c[1], c[2]), 1))  # cell sides / stranice ćelije
+    props = {
+        "instrument": "MSG SEVIRI 0 deg, 3.9 um",
+        "cycle_start_utc": rows[k]["time_utc"],
+        # Line acquisition time from the file, else estimated from the scan geometry (~10.5 min).
+        # SR: Vreme snimanja linije iz fajla, inače procena iz geometrije snimanja (~10,5 min).
+        "scan_time_utc": hot[k]["scan_time_utc"]
+                         or f"{hot[k]['start'] + timedelta(minutes=10.5):%Y-%m-%dT%H:%M:%S}",
+        "scan_time_source": "file" if hot[k]["scan_time_utc"] else "estimate",
+        "bt39_K": hot[k]["bt39_K"], "bt108_K": hot[k]["bt108_K"],
+        "bt39_minus_bt108_K": round(hot[k]["bt39_K"] - hot[k]["bt108_K"], 2),
+        "bt39_background_K": rows[k]["bt39_background_K"],
+        "pixel_size_km": list(size_km),
+        "series": [[r["time_utc"], r["bt39_anomaly_K"], r["bt39_minus_bt108_K"]] for r in rows],
+    }
+    feature = {"type": "Feature", "properties": props,
+               "geometry": {"type": "Polygon", "coordinates": [hot[k]["ring"]]}}
+    DOCS.mkdir(parents=True, exist_ok=True)
+    out = DOCS / "seviri_baric.geojson"
+    out.write_text(json.dumps({"type": "FeatureCollection", "features": [feature]}, indent=1))
+    print("Viewer layer / sloj za pregledač:", out)
+
+
 def analyze(kind: str) -> None:
     """BT time series (CSV, PNG) and animated 3.9 µm anomaly (GIF); kind 'li' runs analyze_li.
 
@@ -494,9 +567,11 @@ def analyze(kind: str) -> None:
     # SR: Kalibracija deli nulom za piksele svemira van diska Zemlje; ovde je bezopasno.
     warnings.filterwarnings("ignore", message="divide by zero", category=RuntimeWarning)
 
-    rows, frames = [], []
+    rows, frames, hot = [], [], []
     for scn, (mir, tir) in scenes(kind):
         scn.load([mir, tir])
+        if kind == "seviri":
+            hot.append(_native_hot_pixel(scn, mir, tir) | {"start": scn.start_time})
         loc = scn.resample(area, resampler="nearest", radius_of_influence=6000)
         a39 = loc[mir].values.astype(float)
         a108 = loc[tir].values.astype(float)
@@ -512,6 +587,10 @@ def analyze(kind: str) -> None:
         frames.append((t, a39 - np.nanmedian(a39[ring])))
         print(rows[-1])
 
+    if not rows:
+        raise SystemExit(f"No readable {kind} files in {DATA / kind}; run: python -m baric.meteosat download {kind}")
+    if kind == "seviri":
+        _write_seviri_geojson(rows, hot)
     OUT.mkdir(exist_ok=True)
     with open(OUT / f"baric_{kind}_night.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())

@@ -95,7 +95,7 @@ python -m baric.meteosat collections        # check access
 python -m baric.meteosat download li
 python -m baric.meteosat analyze li         # -> outputs/baric_li_night.csv, docs/data/li_baric.geojson
 python -m baric.meteosat download seviri    # or fci
-python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif
+python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif, docs/data/seviri_baric.geojson
 python -m baric.meteosat diagnose           # troubleshooting for HTTP 403 on download
 ```
 
@@ -159,7 +159,7 @@ both pre-event dates.
 ### 5. 3D viewer
 
 `docs/` is a CesiumJS viewer showing satellite tracks from the CZML file, FIRMS
-detections, MTG LI flashes, Sentinel-1 coherence loss and Sentinel-2 dNBR. The
+detections, MTG LI flashes, the SEVIRI 3.9 µm hot pixel (whole pixel footprint), Sentinel-1 coherence loss and Sentinel-2 dNBR. The
 interface is available in English and Serbian (toggle in the panel, or `?lang=en`
 / `?lang=sr` in the URL).
 
