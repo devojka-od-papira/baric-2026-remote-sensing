@@ -226,32 +226,40 @@ def _rtc_done(out_dir: Path, zip_name: str) -> bool:
     return (out_dir / f"{Path(zip_name).stem}_VV.tif").exists()
 
 
-def _clip_and_remove(zip_path: Path, out_dir: Path) -> None:
-    """Clip one RTC zip, then delete it; an incomplete zip is deleted so it is fetched again.
+def _clip_and_remove(zip_path: Path, out_dir: Path) -> bool:
+    """Clip one RTC zip, then delete it. Returns False only if the zip was kept.
 
-    Any other read error is reported and the zip is left in place for inspection,
-    so one bad product does not stop the others.
+    An incomplete or damaged zip (bad archive, unreadable raster) is deleted so it
+    is fetched again. A zip that reads fine but cannot be clipped (no VV/VH band,
+    site outside the scene) or hits a local I/O error is kept for inspection and not
+    downloaded again; one bad product does not stop the others.
 
-    SR: Iseca jedan RTC zip, pa ga briše; nepotpun zip se briše da bi se ponovo preuzeo.
-    Svaka druga greška pri čitanju se ispisuje, a zip ostaje radi provere, pa jedan
-    loš proizvod ne zaustavlja ostale.
+    SR: Iseca jedan RTC zip, pa ga briše. Vraća False samo ako je zip zadržan.
+    Nepotpun ili oštećen zip (loša arhiva, raster koji se ne može pročitati) briše se
+    da bi se ponovo preuzeo. Zip koji se čita, ali ne može da se iseče (nema VV/VH
+    kanala, lokacija je van scene) ili naiđe na lokalnu I/O grešku, zadržava se radi
+    provere i ne preuzima ponovo; jedan loš proizvod ne zaustavlja ostale.
     """
     import zipfile
 
     from rasterio.errors import RasterioError
     try:
         files = clip_rtc_zip(zip_path, out_dir)
-    except zipfile.BadZipFile:
-        print(f"{zip_path.name}: incomplete download, deleting it / nepotpuno preuzimanje, briše se")
+    except (zipfile.BadZipFile, RasterioError) as e:
+        for t in out_dir.glob(f"{zip_path.stem}*.tmp"):
+            t.unlink()
+        print(f"{zip_path.name}: damaged or incomplete, deleting it to fetch again / "
+              f"oštećen ili nepotpun, briše se radi ponovnog preuzimanja: {e}")
         zip_path.unlink()
-        return
-    except (ValueError, RasterioError, OSError) as e:
+        return True
+    except (ValueError, OSError) as e:
         for t in out_dir.glob(f"{zip_path.stem}*.tmp"):
             t.unlink()
         print(f"{zip_path.name}: not clipped, zip kept / nije isečen, zip ostaje: {e}")
-        return
+        return False
     print(f"{zip_path.name} -> {', '.join(f.name for f in files)}; zip deleted / zip obrisan")
     zip_path.unlink()
+    return True
 
 
 def download_rtc(prefix: str = f"{PROJECT}-rtc", out: Path = Path("data/hyp3")) -> None:
@@ -285,11 +293,13 @@ def download_rtc(prefix: str = f"{PROJECT}-rtc", out: Path = Path("data/hyp3")) 
 
     rtc_dir = out / "rtc"
     out.mkdir(parents=True, exist_ok=True)
+    kept = set()  # zips that could not be clipped; not fetched again / ne preuzimaju se ponovo
     for z in sorted(out.glob("*_RTC*.zip")):
         if _rtc_done(rtc_dir, z.name):
             print(f"{z.name}: clip already exists; zip left in place / isečak već postoji; zip nije diran")
             continue
-        _clip_and_remove(z, rtc_dir)
+        if not _clip_and_remove(z, rtc_dir):
+            kept.add(z.name)
     for part in out.glob("*_RTC*.zip.part"):
         part.unlink()  # leftover of an interrupted download / ostatak prekinutog preuzimanja
 
@@ -301,9 +311,6 @@ def download_rtc(prefix: str = f"{PROJECT}-rtc", out: Path = Path("data/hyp3")) 
     for j in sorted((j for j in jobs if j.succeeded() and not j.expired()), key=lambda j: j.request_time):
         newest[j.name] = j
     files = [f for j in newest.values() for f in (j.files or [])]
-    kept = [f["filename"] for f in files if (out / f["filename"]).exists()]
-    for name in kept:  # its clip just failed above; do not fetch it again / isecanje nije uspelo
-        print(f"{name}: zip kept after a failed clip, not downloaded again / zip zadržan, ne preuzima se ponovo")
     todo = [f for f in files if not _rtc_done(rtc_dir, f["filename"]) and f["filename"] not in kept]
     print(f"{len(jobs)} jobs, {len(newest)} products, {len(todo)} to fetch / za preuzimanje")
     for f in todo:
