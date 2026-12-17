@@ -142,6 +142,14 @@ dropped across the whole 8 × 8 km subset (most likely weather or soil condition
 and somewhat more at the site than in the surroundings; on its own this is not
 evidence of damage. RTC backscatter jobs for a pre/post comparison:
 `python -m baric.hyp3_jobs rtc`, then `python -m baric.hyp3_jobs download rtc`.
+The Earthdata token is read from `EARTHDATA_TOKEN` (environment or the git-ignored
+`.env`); without it the commands prompt for it.
+Each RTC scene is a ~3.7 GB zip, so `download rtc` handles one product at a time:
+it downloads the zip, keeps only the VV and VH bands clipped to 20 × 20 km around
+the FIRMS detection (`data/hyp3/rtc/`, ~15 MB per band) and deletes the zip. RTC
+zips already in `data/hyp3/` are clipped and deleted first. Peak disk use is one
+zip (~4 GB); re-running skips products that are already clipped. Anything outside
+the clip is not kept, so a wider area needs a new download.
 
 **Sentinel-2 dNBR**
 

@@ -142,6 +142,14 @@ na celom isečku od 8 × 8 km (verovatno zbog vremenskih prilika ili stanja tla)
 lokaciji nešto više nego u okolini; to samo po sebi nije dokaz štete. RTC poslovi
 za poređenje povratnog rasejanja pre i posle: `python -m baric.hyp3_jobs rtc`, pa
 `python -m baric.hyp3_jobs download rtc`.
+Earthdata token se čita iz `EARTHDATA_TOKEN` (okruženje ili lokalni `.env` koji je u
+`.gitignore`); bez njega komande traže da se unese.
+Svaka RTC scena je zip od ~3,7 GB, pa `download rtc` obrađuje jedan po jedan proizvod:
+preuzme zip, sačuva samo VV i VH kanale isečene na 20 × 20 km oko FIRMS detekcije
+(`data/hyp3/rtc/`, ~15 MB po kanalu) i obriše zip. RTC zipovi koji su već u
+`data/hyp3/` prvo se iseku i obrišu. Najveća zauzetost diska je jedan zip (~4 GB);
+ponovno pokretanje preskače proizvode koji su već isečeni. Ono što je van isečka se
+ne čuva, pa je za šire područje potrebno novo preuzimanje.
 
 **Sentinel-2 dNBR**
 
