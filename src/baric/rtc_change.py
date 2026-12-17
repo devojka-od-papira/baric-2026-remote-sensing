@@ -54,7 +54,7 @@ from rasterio.windows import from_bounds
 from baric.coherence import FIRMS_LAT, FIRMS_LON
 
 PX_M = 10.0
-HALF_M = 4000  # half-width of the analysed 8 x 8 km window / polovina širine prozora 8 x 8 km
+HALF_M = 5500  # half-width of the 11 x 11 km window, holds the 5 km ring / polovina širine prozora 11 x 11 km, obuhvata prsten od 5 km
 SITE_R_M = 300
 RING_M = (2000, 5000)
 # Track -> (pre-event, post-event) acquisition times, matched in HyP3 file names.
@@ -152,6 +152,9 @@ def main(argv: list[str] | None = None) -> None:
             site = disc_means(d, [c], SITE_R_M / PX_M)[0]
             ref = disc_means(d, ring_disc_centres(d.shape), SITE_R_M / PX_M)
             ref = ref[np.isfinite(ref)]
+            if not np.isfinite(site) or ref.size == 0:
+                sys.exit(f"{track} {pol}: no valid data at the site or in the ring / "
+                         "nema validnih podataka na lokaciji ili u prstenu")
             rows.append({
                 "track": track, "pol": pol, "pre": pre_t, "post": post_t,
                 "pre_db_circle_300m": round(float(np.nanmean(pre[rr <= SITE_R_M])), 2),

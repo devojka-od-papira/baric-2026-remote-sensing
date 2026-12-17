@@ -163,21 +163,21 @@ Izlaz: `outputs/baric_rtc_change.png` i `outputs/baric_rtc_change.csv`. Za svaku
 putanju poredi se po jedna scena pre i posle događaja na istoj relativnoj orbiti
 (silazna 153: 7. → 13. 12.; uzlazna 175: 8. → 14. 12.); promena = posle − pre u dB.
 Srednja promena u krugu od 300 m oko FIRMS detekcije rangira se u odnosu na istu
-srednju vrednost za 132 kruga od 300 m raspoređena po prstenu 2–5 km:
+srednju vrednost za 144 kruga od 300 m raspoređena po prstenu 2–5 km:
 
 | Putanja | Pol. | Promena na lokaciji (dB) | Krugovi u prstenu, 5.–95. percentil (dB) | Percentil lokacije |
 |---|---|---|---|---|
-| silazna 153 | VV | +0,14 | −2,44 do +0,08 | 95,5 |
-| silazna 153 | VH | +0,55 | −3,16 do +0,28 | 97,7 |
-| uzlazna 175 | VV | +0,86 | −0,72 do +1,64 | 90,9 |
-| uzlazna 175 | VH | +2,29 | +0,43 do +3,41 | 82,6 |
+| silazna 153 | VV | +0,14 | −2,44 do +0,04 | 95,8 |
+| silazna 153 | VH | +0,55 | −3,17 do +0,33 | 96,5 |
+| uzlazna 175 | VV | +0,86 | −0,68 do +1,66 | 91,7 |
+| uzlazna 175 | VH | +2,29 | +0,44 do +3,47 | 84,0 |
 
 Na silaznoj putanji lokacija je pri vrhu raspona okoline; na uzlaznoj je unutar
 raspona. Mape promene pokazuju i malu zonu pojačanog povratnog rasejanja odmah
 zapadno od kruga od 300 m na obe putanje. Ograničenja: promena povratnog rasejanja
 pokazuje da se radarski odraz promenio, ne i zašto. Menjaju ga i vlaga, kiša, mraz,
 vegetacija, radovi na poljima i vetar na vodi, a dve putanje se razlikuju po ukupnom
-nivou (srednja vrednost prstena je −1,4 dB na jednoj i +0,1 dB na drugoj). Scene pre
+nivou (srednja vrednost prstena je −1,4 dB na jednoj i +0,2 dB na drugoj). Scene pre
 i posle potiču sa dva satelita (S1D, S1C); zone preklapanja i senke nisu maskirane;
 jedan par po putanji ne daje procenu uobičajene promene iz nedelje u nedelju na samoj
 lokaciji.

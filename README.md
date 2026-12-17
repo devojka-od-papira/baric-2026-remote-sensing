@@ -163,21 +163,21 @@ Outputs: `outputs/baric_rtc_change.png` and `outputs/baric_rtc_change.csv`. Each
 track compares one pre-event and one post-event scene on the same relative orbit
 (descending 153: 7 → 13 Dec; ascending 175: 8 → 14 Dec); change = post − pre in dB.
 The mean change within 300 m of the FIRMS detection is ranked against the same mean
-for 132 discs of 300 m placed across the 2–5 km ring:
+for 144 discs of 300 m placed across the 2–5 km ring:
 
 | Track | Pol. | Change at site (dB) | Ring discs, 5th–95th percentile (dB) | Site percentile |
 |---|---|---|---|---|
-| descending 153 | VV | +0.14 | −2.44 to +0.08 | 95.5 |
-| descending 153 | VH | +0.55 | −3.16 to +0.28 | 97.7 |
-| ascending 175 | VV | +0.86 | −0.72 to +1.64 | 90.9 |
-| ascending 175 | VH | +2.29 | +0.43 to +3.41 | 82.6 |
+| descending 153 | VV | +0.14 | −2.44 to +0.04 | 95.8 |
+| descending 153 | VH | +0.55 | −3.17 to +0.33 | 96.5 |
+| ascending 175 | VV | +0.86 | −0.68 to +1.66 | 91.7 |
+| ascending 175 | VH | +2.29 | +0.44 to +3.47 | 84.0 |
 
 On the descending track the site is near the top of the range of its surroundings;
 on the ascending track it is within the range. The change maps also show a small
 patch of increased backscatter just west of the 300 m circle in both tracks.
 Limits: a backscatter change shows that the radar return changed, not why. Moisture,
 rain, frost, vegetation, field work and wind on water also change it, and the two
-tracks differ in overall level (the ring mean is −1.4 dB on one and +0.1 dB on the
+tracks differ in overall level (the ring mean is −1.4 dB on one and +0.2 dB on the
 other). Pre and post scenes come from two satellites (S1D, S1C); layover and shadow
 are not masked; one pair per track gives no estimate of normal week-to-week change at
 the site itself.
