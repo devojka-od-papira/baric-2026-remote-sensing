@@ -229,32 +229,36 @@ def _rtc_done(out_dir: Path, zip_name: str) -> bool:
 def _clip_and_remove(zip_path: Path, out_dir: Path) -> bool:
     """Clip one RTC zip, then delete it. Returns False only if the zip was kept.
 
-    An incomplete or damaged zip (bad archive, unreadable raster) is deleted so it
-    is fetched again. A zip that reads fine but cannot be clipped (no VV/VH band,
-    site outside the scene) or hits a local I/O error is kept for inspection and not
-    downloaded again; one bad product does not stop the others.
+    If clipping fails, the archive is checked (CRC of every member). A damaged or
+    incomplete zip is deleted so that a later run fetches it again while the HyP3 job
+    is still available. Any other failure (no VV/VH band, site outside the scene,
+    local I/O or GDAL error) keeps the zip for inspection, and it is not downloaded
+    again; one bad product does not stop the others.
 
-    SR: Iseca jedan RTC zip, pa ga briše. Vraća False samo ako je zip zadržan.
-    Nepotpun ili oštećen zip (loša arhiva, raster koji se ne može pročitati) briše se
-    da bi se ponovo preuzeo. Zip koji se čita, ali ne može da se iseče (nema VV/VH
-    kanala, lokacija je van scene) ili naiđe na lokalnu I/O grešku, zadržava se radi
-    provere i ne preuzima ponovo; jedan loš proizvod ne zaustavlja ostale.
+    SR: Iseca jedan RTC zip, pa ga briše. Vraća False samo ako je zip zadržan. Ako
+    isecanje ne uspe, proverava se arhiva (CRC svakog dela). Oštećen ili nepotpun zip
+    se briše, da bi ga sledeće pokretanje ponovo preuzelo dok HyP3 posao još postoji.
+    Svaka druga greška (nema VV/VH kanala, lokacija je van scene, lokalna I/O ili GDAL
+    greška) zadržava zip radi provere i on se ne preuzima ponovo; jedan loš proizvod
+    ne zaustavlja ostale.
     """
     import zipfile
 
     from rasterio.errors import RasterioError
     try:
         files = clip_rtc_zip(zip_path, out_dir)
-    except (zipfile.BadZipFile, RasterioError) as e:
+    except (zipfile.BadZipFile, ValueError, RasterioError, OSError) as e:
         for t in out_dir.glob(f"{zip_path.stem}*.tmp"):
             t.unlink()
-        print(f"{zip_path.name}: damaged or incomplete, deleting it to fetch again / "
-              f"oštećen ili nepotpun, briše se radi ponovnog preuzimanja: {e}")
-        zip_path.unlink()
-        return True
-    except (ValueError, OSError) as e:
-        for t in out_dir.glob(f"{zip_path.stem}*.tmp"):
-            t.unlink()
+        try:
+            with zipfile.ZipFile(zip_path) as zf:
+                damaged = zf.testzip() is not None
+        except (zipfile.BadZipFile, EOFError):
+            damaged = True
+        if damaged:
+            print(f"{zip_path.name}: damaged or incomplete, deleted / oštećen ili nepotpun, obrisan: {e}")
+            zip_path.unlink()
+            return True
         print(f"{zip_path.name}: not clipped, zip kept / nije isečen, zip ostaje: {e}")
         return False
     print(f"{zip_path.name} -> {', '.join(f.name for f in files)}; zip deleted / zip obrisan")

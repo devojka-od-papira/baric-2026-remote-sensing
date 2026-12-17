@@ -142,9 +142,12 @@ def main(argv: list[str] | None = None) -> None:
             with rasterio.open(pre_f) as a, rasterio.open(post_f) as b:
                 # Windows are read by map coordinates, so only CRS and pixel size must match.
                 # SR: Prozori se čitaju po koordinatama, pa moraju da se slažu samo CRS i veličina piksela.
-                if a.crs != b.crs or a.res != b.res:
-                    sys.exit(f"{track} {pol}: pre and post CRS or pixel size differ / "
-                             "CRS ili veličina piksela pre i posle se razlikuju")
+                # ... and the origins must differ by whole pixels, or pixels would not line up.
+                # SR: ... a ishodišta moraju da se razlikuju za cele piksele, inače se pikseli ne poklapaju.
+                shift = ((b.transform.c - a.transform.c) / a.res[0], (b.transform.f - a.transform.f) / a.res[1])
+                if a.crs != b.crs or a.res != b.res or any(abs(v - round(v)) > 1e-6 for v in shift):
+                    sys.exit(f"{track} {pol}: pre and post grids do not line up / "
+                             "mreže pre i posle se ne poklapaju")
                 crs = a.crs
             x, y = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(FIRMS_LON, FIRMS_LAT)
             pre = read_window(pre_f, x, y, HALF_M)
