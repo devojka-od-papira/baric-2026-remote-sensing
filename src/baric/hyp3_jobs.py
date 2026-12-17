@@ -184,6 +184,9 @@ def clip_rtc_zip(zip_path: Path, out_dir: Path, half_m: float = RTC_HALF_M) -> l
             with rasterio.open(tmp, "w", **profile) as dst:
                 dst.write(src.read(window=win))
         done.append(tmp)
+    # VV is renamed last: _rtc_done() treats an existing VV as a finished clip.
+    # SR: VV se preimenuje poslednji: _rtc_done() postojeći VV smatra gotovim isečkom.
+    done.sort(key=lambda t: t.name.endswith("_VV.tif.tmp"))
     final = [t.with_suffix("") for t in done]
     for t, f in zip(done, final):
         t.replace(f)
@@ -201,14 +204,26 @@ def _rtc_done(out_dir: Path, zip_name: str) -> bool:
 def _clip_and_remove(zip_path: Path, out_dir: Path) -> None:
     """Clip one RTC zip, then delete it; an incomplete zip is deleted so it is fetched again.
 
+    Any other read error is reported and the zip is left in place for inspection,
+    so one bad product does not stop the others.
+
     SR: Iseca jedan RTC zip, pa ga briše; nepotpun zip se briše da bi se ponovo preuzeo.
+    Svaka druga greška pri čitanju se ispisuje, a zip ostaje radi provere, pa jedan
+    loš proizvod ne zaustavlja ostale.
     """
     import zipfile
+
+    from rasterio.errors import RasterioError
     try:
         files = clip_rtc_zip(zip_path, out_dir)
     except zipfile.BadZipFile:
         print(f"{zip_path.name}: incomplete download, deleting it / nepotpuno preuzimanje, briše se")
         zip_path.unlink()
+        return
+    except (ValueError, RasterioError, OSError) as e:
+        for t in out_dir.glob(f"{zip_path.stem}*.tmp"):
+            t.unlink()
+        print(f"{zip_path.name}: not clipped, zip kept / nije isečen, zip ostaje: {e}")
         return
     print(f"{zip_path.name} -> {', '.join(f.name for f in files)}; zip deleted / zip obrisan")
     zip_path.unlink()
