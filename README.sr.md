@@ -19,6 +19,7 @@ događaja.
 | FIRMS arhiva | NASA FIRMS VIIRS / MODIS NRT | Da li su detektovana aktivna žarišta? |
 | `baric.s2_burn` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC preko ASF HyP3 | Gde je pala interferometrijska koherencija? |
+| `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL stanovništvo, Copernicus DEM | Šta se nalazilo i ko je živeo na 500 m, 1 km i 2 km od kompleksa? |
 | `docs/` | Sve navedeno | 3D prikaz na globusu |
 
 ## Struktura repozitorijuma
@@ -153,8 +154,79 @@ python -m http.server -d docs 8000          # http://localhost:8000
 
 GitHub Pages: Settings → Pages → Deploy from branch → `main` / `docs`.
 
+### 6. Izloženost na 500 m, 1 km i 2 km
+
+```bash
+pip install -e ".[exposure]"
+python -m baric.exposure_maps               # tabele, GeoJSON i slike u outputs/
+```
+
+Notebook: [`notebooks/exposure.ipynb`](notebooks/exposure.ipynb).
+
+Ove brojke opisuju **izloženost**: šta se nalazilo i ko je živeo blizu kompleksa.
+Nisu procena žrtava ni štete; ti podaci dolaze isključivo iz zvaničnih izvora.
+
+Zone se mere od granice kompleksa (OSM poligon namene „Прва Искра“ i susedni
+industrijski poligoni, oko 82 ha), bez samog kompleksa, kao u planiranju namene
+prostora oko opasnih postrojenja (Seveso III, čl. 13). Drugi skup zona, oko FIRMS
+tačke požara, nalazi se u istoj tabeli.
+
+| Zona od granice kompleksa | Zgrade | Modelovani stanovnici (HRSL) | od toga 60+ | od toga deca do 5 |
+|---|---:|---:|---:|---:|
+| 0–500 m | 1.045 | ≈ 1.720 | ≈ 380 | ≈ 80 |
+| 500–1000 m | 1.782 | ≈ 2.940 | ≈ 650 | ≈ 140 |
+| 1000–2000 m | 2.116 | ≈ 3.790 | ≈ 860 | ≈ 180 |
+| **0–2000 m** | **4.943** | **≈ 8.450** | **≈ 1.900** | **≈ 400** |
+
+Najbliža škola (OŠ „14. oktobar“) je oko 365 m od granice kompleksa, a najbliži
+vrtić oko 641 m; najbliža zdravstvena ustanova je oko 2,9 km dalje, u Obrenovcu.
+Kompleks i deo naselja uz njega leže u ravnici Save (oko 65–80 m nadmorske visine u
+modelu površine), bez uzvišenja između lokacije i najbližih kuća. Veće maksimalne
+visine u tabeli (do oko 150–210 m) potiču od brda južno od naselja i od zgrada i
+krošnji u modelu površine.
+
+![Mapa izloženosti](outputs/baric_exposure_map.png)
+
+Izlazi: `outputs/baric_exposure_zones.csv` (oba skupa zona, broj objekata, reljef),
+`baric_exposure_nearest.csv`, `baric_exposure_facilities.geojson`,
+`baric_exposure_zones.geojson`, `baric_exposure_site.geojson`,
+`baric_exposure_map.png`, `baric_exposure_population.png` i interaktivna
+`baric_exposure_map.html`.
+
+Ograničenja:
+
+- HRSL modeluje gde su ljudi živeli oko 2020; nije broj ljudi koji su te noći bili
+  kod kuće. Model pripisuje stanovnike i nekim zgradama unutar kompleksa, što
+  povećava prvih 500 m u zonama oko tačke požara; zato glavna tabela isključuje
+  kompleks. GHSL GHS-POP nije bio dostupan tokom obrade; lokalno preuzet raster
+  može se proslediti kao `run(ghsl_path=...)` i dobija se kolona `population_ghsl`
+  za poređenje.
+- Broj zgrada uključuje pomoćne objekte (garaže, šupe) i nije broj domaćinstava.
+  Većina Microsoft obrisa nema oznaku namene, pa su najbliže kuće verovatno bliže
+  od najbliže zgrade označene kao stambena u OSM-u (277 m).
+- Copernicus DEM je model površine, sa krošnjama i zgradama.
+- OSM poligon ne mora da odgovara pravnoj granici lokacije ni rasporedu skladišta;
+  za analizu po Seveso pravilima potreban je zvanični plan lokacije.
+- Imena se čuvaju samo za javne objekte iz OSM-a. Imena firmi i privatnih
+  ordinacija iz Overture mesta se ne čuvaju.
+
+**Ilustracija: bezbedne udaljenosti po IATG / AASTP-1.** Za klasu opasnosti 1.1,
+IATG 01.80 i NATO AASTP-1 daju udaljenost do naseljenih zgrada približno
+IBD ≈ 22,2·Q^(1/3) m (Q = neto eksplozivna masa u kg, veće količine). Količine
+ispod su samo primeri; količina uskladištena na lokaciji nije objavljena.
+Koeficijente i minimalne udaljenosti treba proveriti u važećem standardu pre
+citiranja.
+
+| Primer NEQ | IBD | Zgrade van kompleksa unutar IBD od tačke požara |
+|---:|---:|---:|
+| 10 t | ≈ 478 m | 470 |
+| 50 t | ≈ 818 m | 1.302 |
+| 100 t | ≈ 1.030 m | 1.920 |
+
 ## Izvori podataka i licence
 
 Kod je objavljen pod [MIT licencom](LICENSE). Podaci podležu licencama izvora:
 CelesTrak, EUMETSAT, NASA FIRMS, Copernicus (Sentinel-1, Sentinel-2) preko ASF i
-Copernicus Data Space Ecosystem, i saradnici OpenStreetMap-a.
+Copernicus Data Space Ecosystem, i saradnici OpenStreetMap-a; slojevi izloženosti koriste i Overture Maps
+(CDLA-Permissive-2.0, Microsoft ML Buildings), Meta/CIESIN HRSL (CC BY 4.0) i
+Copernicus DEM GLO-30 (© DLR, © Airbus, licenca ESA).

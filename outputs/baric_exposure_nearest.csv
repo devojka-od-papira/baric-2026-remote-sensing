@@ -1,0 +1,8 @@
+feature,category,name,distance_m
+nearest building outside the complex,building,,23
+nearest building tagged residential in OSM,building,,277
+nearest healthcare,healthcare,,2862
+nearest kindergarten,kindergarten,Вртић Колибри,641
+nearest place_of_worship,place_of_worship,Парохијски дом,339
+nearest post_public_service,post_public_service,11504 Барич,297
+nearest school,school,Основна школа „14. октобар”,365

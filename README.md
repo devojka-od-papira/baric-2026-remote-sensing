@@ -19,6 +19,7 @@ the event.
 | FIRMS archive | NASA FIRMS VIIRS / MODIS NRT | Were active fires detected? |
 | `baric.s2_burn` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC via ASF HyP3 | Where did interferometric coherence drop? |
+| `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL population, Copernicus DEM | What stood and who lived within 500 m, 1 km and 2 km of the complex? |
 | `docs/` | All of the above | 3D visualisation on a globe |
 
 ## Repository structure
@@ -154,9 +155,81 @@ python -m http.server -d docs 8000          # http://localhost:8000
 
 GitHub Pages: Settings → Pages → Deploy from branch → `main` / `docs`.
 
+### 6. Exposure within 500 m, 1 km and 2 km
+
+```bash
+pip install -e ".[exposure]"
+python -m baric.exposure_maps               # tables, GeoJSON and figures in outputs/
+```
+
+Notebook: [`notebooks/exposure.ipynb`](notebooks/exposure.ipynb).
+
+These figures describe **exposure**: what stood and who lived near the complex.
+They are not estimates of casualties or damage, which come only from official sources.
+
+Zones are measured from the boundary of the complex (OSM land-use polygon
+„Прва Искра“ and adjacent industrial polygons, about 82 ha), excluding the complex
+itself, as in land-use planning around hazardous sites (Seveso III, Art. 13).
+A second set of zones around the FIRMS fire location is in the same table.
+
+| Zone from site boundary | Buildings | Modelled residents (HRSL) | of whom 60+ | of whom under 5 |
+|---|---:|---:|---:|---:|
+| 0–500 m | 1,045 | ≈ 1,720 | ≈ 380 | ≈ 80 |
+| 500–1000 m | 1,782 | ≈ 2,940 | ≈ 650 | ≈ 140 |
+| 1000–2000 m | 2,116 | ≈ 3,790 | ≈ 860 | ≈ 180 |
+| **0–2000 m** | **4,943** | **≈ 8,450** | **≈ 1,900** | **≈ 400** |
+
+The nearest school (OŠ „14. oktobar“) is about 365 m from the site boundary and
+the nearest kindergarten about 641 m; the nearest healthcare facility is about
+2.9 km away in Obrenovac. The complex and the
+adjacent part of the village lie on the Sava floodplain (about 65–80 m a.s.l. in the
+surface model), with no rising ground between the site and the nearest houses. The
+higher zone maxima in the table (up to about 150–210 m) come from the hills south of
+the village and from buildings and trees in the surface model.
+
+![Exposure map](outputs/baric_exposure_map.png)
+
+Outputs: `outputs/baric_exposure_zones.csv` (both zone sets, facility counts,
+terrain), `baric_exposure_nearest.csv`, `baric_exposure_facilities.geojson`,
+`baric_exposure_zones.geojson`, `baric_exposure_site.geojson`,
+`baric_exposure_map.png`, `baric_exposure_population.png` and the interactive
+`baric_exposure_map.html`.
+
+Limitations:
+
+- HRSL models where people lived around 2020; it is not a count of who was at home
+  that night. It also assigns residents to some buildings inside the complex, which
+  inflates the first 500 m of the fire-location zones; the main table therefore
+  excludes the complex. GHSL GHS-POP was not reachable when this was run; pass a
+  locally downloaded raster as `run(ghsl_path=...)` to add a `population_ghsl`
+  column for comparison.
+- Building counts include outbuildings (garages, sheds) and are not households.
+  Most Microsoft footprints carry no use tag, so the nearest homes are probably
+  closer than the nearest building tagged residential in OSM (277 m).
+- Copernicus DEM is a surface model that includes trees and buildings.
+- The OSM polygon need not match the legal site boundary or the layout of storage
+  buildings; a Seveso-style analysis needs the official site plan.
+- Names are kept only for OSM public facilities. Names of businesses and private
+  practices from Overture places are not stored.
+
+**Illustration: IATG / AASTP-1 separation distances.** For hazard division 1.1,
+IATG 01.80 and NATO AASTP-1 give an inhabited building distance of approximately
+IBD ≈ 22.2·Q^(1/3) m (Q = net explosive quantity in kg, larger quantities). The
+quantities below are examples only; the amount stored on site has not been
+published. Coefficients and minimum distances should be checked against the
+current standard before this is cited.
+
+| Example NEQ | IBD | Buildings outside the complex within IBD of the fire location |
+|---:|---:|---:|
+| 10 t | ≈ 478 m | 470 |
+| 50 t | ≈ 818 m | 1,302 |
+| 100 t | ≈ 1,030 m | 1,920 |
+
 ## Data sources and licences
 
 Code is released under the [MIT licence](LICENSE). Data remain subject to the
 licences of their providers: CelesTrak, EUMETSAT, NASA FIRMS, Copernicus
 (Sentinel-1, Sentinel-2) via ASF and the Copernicus Data Space Ecosystem, and
-OpenStreetMap contributors.
+OpenStreetMap contributors; exposure layers also use Overture Maps
+(CDLA-Permissive-2.0, Microsoft ML Buildings), Meta/CIESIN HRSL (CC BY 4.0) and
+Copernicus DEM GLO-30 (© DLR, © Airbus, ESA licence).

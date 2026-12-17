@@ -18,5 +18,7 @@ eo = [
     "xarray", "h5netcdf", "h5py", "hyp3_sdk", "asf_search",
 ]
 
+exposure = ["geopandas>=1.0", "shapely>=2.0", "rasterio", "pyarrow>=15", "folium"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
