@@ -5,7 +5,8 @@ A coherence loss in the co-event pair (spanning 12 December) relative to the
 pre-event pair indicates surface change (collapse, burned areas, displaced material).
 
     pip install -e ".[eo]"
-    # Earthdata token: urs.earthdata.nasa.gov -> Generate Token; prompted at runtime
+    # Earthdata token: urs.earthdata.nasa.gov -> Generate Token; read from EARTHDATA_TOKEN
+    # (environment or the git-ignored .env), otherwise prompted at runtime
     python -m baric.hyp3_jobs submit        # submit INSAR_GAMMA jobs (free credits)
     python -m baric.hyp3_jobs rtc           # submit pre/post RTC jobs (10 m)
     python -m baric.hyp3_jobs download      # download finished jobs to data/hyp3/ (skips existing)
@@ -21,8 +22,9 @@ Parovi su na istoj relativnoj orbiti, sa vremenskim razmakom od 6 dana (S1C + S1
 Pad koherencije u paru koji obuhvata 12. decembar, u odnosu na par pre događaja,
 ukazuje na promenu na terenu (rušenje, izgorele površine, pomeren materijal).
 Komande su iste kao gore (`download rtc` preuzima RTC poslove jedan po jedan i
-čuva samo isečke u data/hyp3/rtc/); Earthdata token se unosi pri pokretanju i nigde se ne
-čuva. Parovi scena potiču iz ASF kataloga (archive/catalog/); snimci posle
+čuva samo isečke u data/hyp3/rtc/). Earthdata token se čita iz EARTHDATA_TOKEN
+(okruženje ili lokalni .env koji je u .gitignore), a ako ga nema, traži se pri
+pokretanju; skripta ga nigde ne upisuje. Parovi scena potiču iz ASF kataloga (archive/catalog/); snimci posle
 događaja su S1C 13. 12. u 04:45 UTC (silazna orbita 153) i S1C 14. 12. u 16:32 UTC
 (uzlazna orbita 175).
 """
@@ -66,13 +68,28 @@ RTC_SCENES = {
 }
 
 
+def _client():
+    """HyP3 client: token from EARTHDATA_TOKEN (environment or .env), else prompt.
+
+    SR: HyP3 klijent: token iz EARTHDATA_TOKEN (okruženje ili .env), inače se traži unos.
+    """
+    import os
+
+    import hyp3_sdk
+
+    from baric.meteosat import load_env
+    load_env()
+    token = os.environ.get("EARTHDATA_TOKEN")
+    return hyp3_sdk.HyP3(token=token) if token else hyp3_sdk.HyP3(prompt="token")
+
+
 def submit_rtc() -> None:
     """Submit RTC jobs (10 m, gamma0, dB, speckle filter) for RTC_SCENES.
 
     SR: Šalje RTC poslove (10 m, gamma0, dB, filter spekla) za scene iz RTC_SCENES.
     """
     import hyp3_sdk
-    hyp3 = hyp3_sdk.HyP3(prompt="token")
+    hyp3 = _client()
     batch = hyp3_sdk.Batch()
     for name, granule in RTC_SCENES.items():
         batch += hyp3.submit_rtc_job(granule, name=f"{PROJECT}-rtc-{name}", resolution=10,
@@ -99,7 +116,7 @@ def submit() -> None:
     SR: Šalje INSAR_GAMMA poslove (10x2 looks, maska vode, DEM i mapa upadnog ugla) za PAIRS.
     """
     import hyp3_sdk
-    hyp3 = hyp3_sdk.HyP3(prompt="token")  # asks for the Earthdata token, never stored / token se ne čuva
+    hyp3 = _client()
     batch = hyp3_sdk.Batch()
     for name, (ref, sec) in PAIRS.items():
         if sec is None:
@@ -117,7 +134,7 @@ def download(prefix: str = PROJECT, out: Path = Path("data/hyp3")) -> None:
     SR: Preuzima završene poslove čije ime počinje prefiksom; već preuzete fajlove preskače.
     """
     import hyp3_sdk
-    hyp3 = hyp3_sdk.HyP3(prompt="token")
+    hyp3 = _client()
     jobs = [j for j in hyp3.find_jobs() if (j.name or "").startswith(prefix)
             and (prefix != PROJECT or not j.name.startswith(f"{PROJECT}-rtc"))]  # RTC: download_rtc()
     todo = [j for j in jobs if not all((out / f["filename"]).exists() for f in (j.files or []))
@@ -268,7 +285,7 @@ def download_rtc(prefix: str = f"{PROJECT}-rtc", out: Path = Path("data/hyp3")) 
     for part in out.glob("*_RTC*.zip.part"):
         part.unlink()  # leftover of an interrupted download / ostatak prekinutog preuzimanja
 
-    hyp3 = hyp3_sdk.HyP3(prompt="token")
+    hyp3 = _client()
     jobs = [j for j in hyp3.find_jobs() if (j.name or "").startswith(prefix)]
     if any(not j.complete() for j in jobs):
         jobs = list(hyp3.watch(hyp3_sdk.Batch(jobs)))
