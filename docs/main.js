@@ -19,6 +19,16 @@ const TEXT = {
     coh: "Pad koherencije, Sentinel-1 (7–13. 12., silazna putanja)",
     dnbr: "Promena NBR, Sentinel-2 (24. 11. → 13. 12.)",
     li: "Optički bljeskovi MTG LI (12. 12, 02:40–02:44 UTC)",
+    seviri: "Toplotni signal SEVIRI 3,9 µm (12. 12, ~02:40 UTC)",
+    seviriLabel: (p) => `SEVIRI 3,9 µm, ${p.scan_time_utc.slice(11, 16)} UTC\n(okvir = jedan SEVIRI piksel, ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km)`,
+    seviriPopup: (p) => `Ciklus ${p.cycle_start_utc} UTC; Barič snimljen ${p.scan_time_utc.slice(11)} UTC ` +
+                        `(${p.scan_time_source === "file" ? "vreme linije iz fajla" : "procena iz geometrije snimanja"}).<br>` +
+                        `BT 3,9 µm ${p.bt39_K} K, BT 10,8 µm ${p.bt108_K} K, razlika ${p.bt39_minus_bt108_K} K; ` +
+                        `pozadina (prsten 20–60 km) ${p.bt39_background_K} K.<br>` +
+                        `Okvir je ceo piksel od ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km: izvor je negde u njemu, ` +
+                        `tačan položaj, veličina i temperatura izvora se ne mogu odrediti. Snimak je na 15 minuta. ` +
+                        `Signal ne govori ništa o uzroku.<br>Anomalija po ciklusu (K): ` +
+                        p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
     liLabel: "LI bljeskovi 02:40–02:44 UTC\n(krug = jedan LI piksel, ~8 km)",
     plant: "Prva iskra Namenska\n(najveća promena na Sentinel-2)",
     osm: "Podloga OpenStreetMap",
@@ -39,6 +49,16 @@ const TEXT = {
     coh: "Coherence loss, Sentinel-1 (7–13 Dec, descending track)",
     dnbr: "NBR change, Sentinel-2 (24 Nov → 13 Dec)",
     li: "MTG LI optical flashes (12 Dec, 02:40–02:44 UTC)",
+    seviri: "SEVIRI 3.9 µm thermal signal (12 Dec, ~02:40 UTC)",
+    seviriLabel: (p) => `SEVIRI 3.9 µm, ${p.scan_time_utc.slice(11, 16)} UTC\n(box = one SEVIRI pixel, ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km)`,
+    seviriPopup: (p) => `Cycle ${p.cycle_start_utc} UTC; Barič scanned at ${p.scan_time_utc.slice(11)} UTC ` +
+                        `(${p.scan_time_source === "file" ? "line time from the file" : "estimated from the scan geometry"}).<br>` +
+                        `BT 3.9 µm ${p.bt39_K} K, BT 10.8 µm ${p.bt108_K} K, difference ${p.bt39_minus_bt108_K} K; ` +
+                        `background (20–60 km ring) ${p.bt39_background_K} K.<br>` +
+                        `The box is a whole pixel of ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km: the source is somewhere inside it; ` +
+                        `its exact position, size and temperature cannot be determined. Images come every 15 minutes. ` +
+                        `The signal says nothing about the cause.<br>Anomaly per cycle (K): ` +
+                        p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
     liLabel: "LI flashes 02:40–02:44 UTC\n(circle = one LI pixel, ~8 km)",
     plant: "Prva iskra Namenska\n(largest Sentinel-2 change)",
     osm: "OpenStreetMap basemap",
@@ -57,6 +77,7 @@ let lang = new URLSearchParams(location.search).get("lang") || localStorage.getI
 const firmsEntities = [];
 const liEntities = [];
 const textLabels = [];  // [entity, key in TEXT] / [entitet, ključ u TEXT]
+const seviriEntities = [];
 // Apply a language to the panel, map labels and popups. / Primenjuje jezik na panel, natpise na mapi i opise.
 function setLang(l) {
   lang = TEXT[l] ? l : "en";
@@ -68,6 +89,11 @@ function setLang(l) {
   for (const [e, key] of textLabels) e.label.text = TEXT[lang][key];
   for (const e of liEntities) e.description = TEXT[lang].liPopup(e.properties.getValue(Cesium.JulianDate.now()));
   for (const e of firmsEntities) e.description = TEXT[lang].firmsPopup(e.properties.getValue(Cesium.JulianDate.now()));
+  for (const e of seviriEntities) {
+    const p = e.properties.getValue(Cesium.JulianDate.now());
+    e.description = TEXT[lang].seviriPopup(p);
+    e.label.text = TEXT[lang].seviriLabel(p);
+  }
 }
 for (const b of document.querySelectorAll("#lang button")) b.onclick = () => setLang(b.dataset.lang);
 setLang(lang);
@@ -162,6 +188,32 @@ const li = Cesium.GeoJsonDataSource.load("data/li_baric.geojson").then((ds) => {
   return ds;
 });
 
+// SEVIRI 3.9 µm (baric.meteosat analyze seviri): footprint of the hottest pixel at the peak cycle.
+// The whole pixel is drawn so the map does not suggest a precise point. If the file is
+// missing (analysis not run yet), the layer stays empty.
+// SR: SEVIRI 3,9 µm (baric.meteosat analyze seviri): obris najtoplijeg piksela u ciklusu sa
+// najvećim signalom. Crta se ceo piksel da mapa ne bi sugerisala tačnu tačku. Ako fajl
+// ne postoji (analiza još nije pokrenuta), sloj ostaje prazan.
+const SEVIRI_ORANGE = Cesium.Color.fromCssColorString("#ff9f0a");
+const seviri = Cesium.GeoJsonDataSource.load("data/seviri_baric.geojson", {
+  fill: SEVIRI_ORANGE.withAlpha(0.18), stroke: SEVIRI_ORANGE, strokeWidth: 2,
+}).then((ds) => {
+  for (const e of ds.entities.values) {
+    const p = e.properties.getValue(Cesium.JulianDate.now());
+    const ring = e.polygon.hierarchy.getValue(Cesium.JulianDate.now()).positions;
+    e.position = Cesium.BoundingSphere.fromPoints(ring).center;
+    e.label = new Cesium.LabelGraphics({ ...labelStyle, text: TEXT[lang].seviriLabel(p),
+                                         pixelOffset: new Cesium.Cartesian2(0, 34) });
+    e.description = TEXT[lang].seviriPopup(p);
+    seviriEntities.push(e);
+  }
+  viewer.dataSources.add(ds);
+  return ds;
+}).catch(() => {
+  console.info("data/seviri_baric.geojson not found; run: python -m baric.meteosat analyze seviri");
+  return new Cesium.CustomDataSource("seviri");
+});
+
 // Plant: location of the largest dNBR change (baric.s2_burn), next to the high-confidence FIRMS detection.
 // SR: Fabrika: mesto najveće promene dNBR (baric.s2_burn), uz FIRMS detekciju visoke pouzdanosti.
 const plant = viewer.entities.add({
@@ -198,6 +250,7 @@ const bind = (id, fn) => document.getElementById(id).addEventListener("change", 
 bind("layer-sats", (on) => sats.then((ds) => (ds.show = on)));
 bind("layer-firms", (on) => firms.then((ds) => (ds.show = on)));
 bind("layer-li", (on) => li.then((ds) => (ds.show = on)));
+bind("layer-seviri", (on) => seviri.then((ds) => (ds.show = on)));
 bind("layer-coh", (on) => coh.then((l) => (l.show = on)));
 bind("layer-dnbr", (on) => dnbr.then((l) => (l.show = on)));
 bind("layer-osm", (on) => (osm.show = on));

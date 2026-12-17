@@ -45,13 +45,27 @@ pip install -e ".[eo]"          # dodatak [eo] je potreban za obradu EUMETSAT, S
 
 Bez instalacije paketa, ispred komandi dodati `PYTHONPATH=src`.
 
-Pristupni podaci se nikad ne čuvaju u repozitorijumu. EUMETSAT ključevi se čitaju
-iz okruženja ili iz lokalnog fajla `.env` koji je u `.gitignore`:
+Pristupni podaci se nikad ne čuvaju u repozitorijumu. Pristup EUMETSAT Data
+Store-u koristi prijavu EUMETSAT nalogom (API v2, OAuth2, eumdac >= 4.0). Prijava
+se radi jednom; eumdac čuva token koji se sam obnavlja u `~/.eumdac/tokens`:
 
+```bash
+eumdac auth --interactive     # traži korisničko ime i lozinku EUMETSAT naloga
+python -m baric.meteosat diagnose   # treba da prikaže "login: oauth2-token"
 ```
-EUMETSAT_CONSUMER_KEY=...
-EUMETSAT_CONSUMER_SECRET=...
-```
+
+Nalozi koji se prijavljuju preko Google-a nemaju EUMETSAT lozinku; umesto
+`eumdac auth` koristite `python -m baric.meteosat login-browser`. Komanda otvara
+EUMETSAT prijavu u pregledaču i traži da krajnju adresu
+(`https://api.eumetsat.int/cli#...`) nalepite u terminal. Ta adresa sadrži
+jednokratni kod: nalepite je samo u terminal i ne delite je.
+
+Za neinteraktivni rad, `EUMDAC_USER` i `EUMDAC_PW` mogu da se postave u okruženju
+ili u lokalnom fajlu `.env` koji je u `.gitignore` (videti `.env.example`). Stari
+ključ i tajna (`EUMETSAT_CONSUMER_KEY`, `EUMETSAT_CONSUMER_SECRET`, API v1)
+koriste se samo ako ništa od navedenog ne postoji; EUMETSAT ih je zamenio
+prijavom nalogom, i preuzimanje sa njima može biti odbijeno (HTTP 403) iako su
+licence za podatke aktivne.
 
 NASA Earthdata token za ASF HyP3 se unosi interaktivno pri pokretanju.
 
@@ -81,7 +95,7 @@ python -m baric.meteosat collections        # provera pristupa
 python -m baric.meteosat download li
 python -m baric.meteosat analyze li         # -> outputs/baric_li_night.csv, docs/data/li_baric.geojson
 python -m baric.meteosat download seviri    # ili fci
-python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif
+python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif, docs/data/seviri_baric.geojson
 python -m baric.meteosat diagnose           # ako preuzimanje vraća HTTP 403
 ```
 
@@ -144,7 +158,7 @@ Ulaz: izvozi iz Copernicus Browser-a `data/s2/baric_<datum>_raw.zip`. Scena od
 ### 5. 3D pregledač
 
 `docs/` je CesiumJS pregledač koji prikazuje putanje satelita iz CZML fajla, FIRMS
-detekcije, MTG LI bljeskove, pad koherencije Sentinel-1 i Sentinel-2 dNBR.
+detekcije, MTG LI bljeskove, SEVIRI piksel sa toplotnim signalom na 3,9 µm (obris celog piksela), pad koherencije Sentinel-1 i Sentinel-2 dNBR.
 Interfejs je dostupan na srpskom i engleskom (prekidač u panelu, ili `?lang=sr` /
 `?lang=en` u adresi).
 

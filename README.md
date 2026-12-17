@@ -45,13 +45,27 @@ pip install -e ".[eo]"          # the [eo] extra is needed for EUMETSAT, Sentine
 
 Without installing the package, prefix commands with `PYTHONPATH=src`.
 
-Credentials are never stored in the repository. EUMETSAT keys are read from the
-environment or from a local, git-ignored `.env` file:
+Credentials are never stored in the repository. EUMETSAT Data Store access uses
+the EUMETSAT account login (API v2, OAuth2, eumdac >= 4.0). Log in once; eumdac
+saves a refreshable token in `~/.eumdac/tokens`:
 
+```bash
+eumdac auth --interactive     # prompts for the EUMETSAT username and password
+python -m baric.meteosat diagnose   # should report "login: oauth2-token"
 ```
-EUMETSAT_CONSUMER_KEY=...
-EUMETSAT_CONSUMER_SECRET=...
-```
+
+Accounts that sign in with Google have no EUMETSAT password; use
+`python -m baric.meteosat login-browser` instead of `eumdac auth`. It opens the
+EUMETSAT sign-in in the browser and asks you to paste the final address
+(`https://api.eumetsat.int/cli#...`) back into the terminal. That address holds a
+one-time code: paste it only into the terminal, never share it.
+
+For non-interactive use, `EUMDAC_USER` and `EUMDAC_PW` can be set in the
+environment or in a local, git-ignored `.env` file (see `.env.example`). The legacy
+consumer key and secret (`EUMETSAT_CONSUMER_KEY`, `EUMETSAT_CONSUMER_SECRET`,
+API v1) are used only when neither is available; EUMETSAT has replaced them with
+the account login, and downloads with them can be refused (HTTP 403) even with
+active data licences.
 
 The NASA Earthdata token for ASF HyP3 is requested interactively at runtime.
 
@@ -81,7 +95,7 @@ python -m baric.meteosat collections        # check access
 python -m baric.meteosat download li
 python -m baric.meteosat analyze li         # -> outputs/baric_li_night.csv, docs/data/li_baric.geojson
 python -m baric.meteosat download seviri    # or fci
-python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif
+python -m baric.meteosat analyze seviri     # -> outputs/baric_seviri_night.csv/.png/.gif, docs/data/seviri_baric.geojson
 python -m baric.meteosat diagnose           # troubleshooting for HTTP 403 on download
 ```
 
@@ -145,7 +159,7 @@ both pre-event dates.
 ### 5. 3D viewer
 
 `docs/` is a CesiumJS viewer showing satellite tracks from the CZML file, FIRMS
-detections, MTG LI flashes, Sentinel-1 coherence loss and Sentinel-2 dNBR. The
+detections, MTG LI flashes, the SEVIRI 3.9 µm hot pixel (whole pixel footprint), Sentinel-1 coherence loss and Sentinel-2 dNBR. The
 interface is available in English and Serbian (toggle in the panel, or `?lang=en`
 / `?lang=sr` in the URL).
 
