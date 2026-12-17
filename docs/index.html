@@ -32,7 +32,7 @@
     .layers label { display: flex; align-items: center; justify-content: space-between; gap: 12px;
                     padding: 10px 12px; cursor: pointer; }
     .layers label + label { border-top: 0.5px solid rgba(255,255,255,0.12); }
-    /* toggle switch */
+    /* toggle switch / prekidač */
     .layers input { appearance: none; -webkit-appearance: none; flex: none; position: relative;
                     width: 40px; height: 24px; border-radius: 12px; margin: 0; cursor: pointer;
                     background: rgba(120,120,128,0.36); transition: background .25s ease; }
@@ -49,14 +49,14 @@
     .actions button:active { transform: scale(0.97); }
     .actions button#go-baric { background: var(--accent); }
     .actions button#go-baric:hover { background: #409cff; }
-    /* segmented control EN | SR */
+    /* segmented control EN | SR / segmentirana kontrola EN | SR */
     #lang { float: right; display: flex; padding: 2px; margin: -2px 0 0 10px; border-radius: 9px;
             background: rgba(118,118,128,0.24); }
     #lang button { border: none; background: transparent; color: var(--text); cursor: pointer;
                    font: 600 11.5px/1 inherit; font-family: inherit; padding: 5px 10px; border-radius: 7px;
                    transition: background .2s; }
     #lang button.on { background: rgba(255,255,255,0.28); box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
-    /* Cesium info box in the same style */
+    /* Cesium info box in the same style / Cesium prozor sa opisom u istom stilu */
     .cesium-infoBox { background: var(--glass) !important; backdrop-filter: blur(24px);
                       -webkit-backdrop-filter: blur(24px); border: 1px solid var(--stroke) !important;
                       border-radius: 16px !important; overflow: hidden; }
@@ -80,6 +80,6 @@
       <button id="go-globe" data-i18n="globe"></button><button id="go-baric" data-i18n="baric"></button>
     </div>
   </div>
-  <script src="main.js?v=20261217b"></script>
+  <script src="main.js?v=20261217c"></script>
 </body>
 </html>

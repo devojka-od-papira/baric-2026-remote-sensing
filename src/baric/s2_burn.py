@@ -10,6 +10,14 @@ either date (SCL classes are recovered from the standard palette colours).
 
 Outputs: outputs/baric_s2_dnbr_<pre>_<post>.png/.csv and, if a docs directory
 is given, docs/data/s2_dnbr.png/.json for the web viewer.
+
+SR: Sentinel-2 snimci pre i posle događaja i dNBR oko Bariča. Ulaz su izvozi iz
+Copernicus Browser-a (data/s2/baric_<datum>_raw.zip) sa kanalima B02, B03, B04,
+B8A, B12 i mapom klasifikacije scene (RGB prikaz SCL). NBR = (B8A - B12) / (B8A + B12),
+dNBR = NBR_pre - NBR_posle. Pikseli se maskiraju ako su na bilo kom datumu oblak,
+senka oblaka, sneg, voda ili bez podataka (klase SCL se rekonstruišu iz boja
+standardne palete). Izlaz: outputs/baric_s2_dnbr_<pre>_<posle>.png/.csv i, ako je
+zadat folder docs, sloj za pregledač docs/data/s2_dnbr.png/.json.
 """
 
 import csv
@@ -22,26 +30,39 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 
-PRE, POST = "2026-11-24", "2026-12-13"  # 1 Dec is 86% snow-covered; 21 Nov is used as a control
-FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564
+# Default image pair. 1 Dec is 86% snow-covered; 21 Nov is used as a control pre-event date.
+# SR: Podrazumevani par snimaka. 1. 12. je 86% pod snegom; 21. 11. služi kao kontrolni datum pre događaja.
+PRE, POST = "2026-11-24", "2026-12-13"
+FIRMS_LAT, FIRMS_LON = 44.65481, 20.26564  # NOAA-21 VIIRS fire pixel / vatreni piksel
 
-# SCL palette used by Copernicus Browser (Sentinel Hub evalscript) -> class
+# SCL palette used by Copernicus Browser (Sentinel Hub evalscript) -> class.
+# SR: Paleta SCL u Copernicus Browser-u (Sentinel Hub evalscript) -> klasa.
 SCL_COLORS = {
     0: "000000", 1: "ff0000", 2: "2f2f2f", 3: "643200", 4: "00a000", 5: "ffe65a",
     6: "0000ff", 7: "808080", 8: "c0c0c0", 9: "ffffff", 10: "64c8ff", 11: "ff96ff",
 }
-SCL_BAD = {0, 1, 3, 6, 8, 9, 10, 11}  # no data, saturated, shadow, water, cloud, snow
+# Masked classes: no data, saturated, cloud shadow, water, cloud, cirrus, snow.
+# SR: Maskirane klase: bez podataka, saturacija, senka oblaka, voda, oblak, cirus, sneg.
+SCL_BAD = {0, 1, 3, 6, 8, 9, 10, 11}
 SCL_NAMES = {0: "no data", 3: "cloud shadow", 6: "water", 8: "cloud (medium probability)",
              9: "cloud (high probability)", 10: "cirrus", 11: "snow"}
 
 
 def read_band(zf: zipfile.ZipFile, key: str) -> tuple[np.ndarray, object]:
+    """Read the first GeoTIFF in the archive whose name contains key.
+
+    SR: Čita prvi GeoTIFF u arhivi čije ime sadrži key.
+    """
     name = next(n for n in zf.namelist() if key in n)
     with zf.open(name) as f, rasterio.MemoryFile(f.read()) as mem, mem.open() as ds:
         return ds.read(), ds
 
 
 def scl_classes(rgb: np.ndarray) -> np.ndarray:
+    """Recover SCL class numbers from the RGB visualisation (nearest palette colour).
+
+    SR: Vraća brojeve SCL klasa iz RGB prikaza (najbliža boja iz palete).
+    """
     px = np.moveaxis(rgb[:3], 0, -1)
     pal = np.array([[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] for h in SCL_COLORS.values()])
     d = ((px[..., None, :] - pal) ** 2).sum(-1)
@@ -49,6 +70,10 @@ def scl_classes(rgb: np.ndarray) -> np.ndarray:
 
 
 def load(path: Path) -> dict:
+    """Load bands, SCL classes, georeferencing and NBR from one Browser export.
+
+    SR: Učitava kanale, SCL klase, georeferenciranje i NBR iz jednog izvoza.
+    """
     with zipfile.ZipFile(path) as zf:
         bands = {}
         for b in ("B02", "B03", "B04", "B8A", "B12"):
@@ -66,7 +91,10 @@ def load(path: Path) -> dict:
 
 
 def align(d: dict, ref: dict) -> dict:
-    """Resample all layers onto the ref grid (Browser exports may be slightly offset)."""
+    """Resample all layers onto the ref grid (Browser exports may be slightly offset).
+
+    SR: Prebacuje sve slojeve na mrežu ref (izvozi iz Browser-a mogu biti malo pomereni).
+    """
     from rasterio.warp import Resampling, reproject
 
     if d["transform"] == ref["transform"] and d["B12"].shape == ref["B12"].shape:
@@ -86,10 +114,18 @@ def align(d: dict, ref: dict) -> dict:
 
 
 def rgb(d: dict) -> np.ndarray:
+    """True-colour composite (B04, B03, B02) with a fixed brightness stretch.
+
+    SR: Kompozit u pravim bojama (B04, B03, B02) sa fiksnim pojačanjem osvetljenosti.
+    """
     return np.clip(np.dstack([d["B04"], d["B03"], d["B02"]]) * 3.5, 0, 1)
 
 
 def main(argv: list[str] | None = None) -> None:
+    """CLI: python -m baric.s2_burn <s2_dir> <output_dir> [docs_dir | -] [pre_date].
+
+    SR: Komandna linija: python -m baric.s2_burn <folder_s2> <izlazni_folder> [folder_docs | -] [datum_pre].
+    """
     argv = sys.argv[1:] if argv is None else argv
     src, out = Path(argv[0]), Path(argv[1])
     docs = Path(argv[2]) if len(argv) > 2 and argv[2] != "-" else None
@@ -107,6 +143,8 @@ def main(argv: list[str] | None = None) -> None:
     yy, xx = np.indices(dnbr.shape)
     px_m = abs(pre["transform"].e) * 111_000
     r_m = np.hypot(yy - row, xx - col) * px_m
+    # Statistics zones: 300 m circle and 1-3 km background ring around the FIRMS pixel.
+    # SR: Zone za statistiku: krug od 300 m i prsten 1-3 km oko FIRMS piksela.
     near, ring = r_m <= 300, (r_m >= 1000) & (r_m <= 3000)
 
     stats = []
@@ -118,7 +156,8 @@ def main(argv: list[str] | None = None) -> None:
     for cls, nm in SCL_NAMES.items():
         stats.append({"zone": f"SCL {pre_date}: {nm}", "dnbr_mean": "", "dnbr_p90": "",
                       "masked_fraction": round(float((pre["scl"] == cls).mean()), 3)})
-    # Strongest dNBR within 1 km of the FIRMS detection
+    # Strongest dNBR within 1 km of the FIRMS detection; 0.27 is the USGS moderate-severity threshold.
+    # SR: Najjači dNBR u krugu od 1 km oko FIRMS detekcije; 0,27 je USGS prag umerene jačine.
     win = r_m <= 1000
     hot = np.where(win & (dnbr > 0.27), 1, 0)
     if hot.any():
@@ -152,13 +191,16 @@ def main(argv: list[str] | None = None) -> None:
         w.writerows(stats)
 
     if docs:
+        # Viewer overlay: transparent except dNBR > 0.27. / Sloj za pregledač: providno osim dNBR > 0,27.
         rgba = plt.get_cmap("YlOrRd")(np.clip((np.nan_to_num(dnbr, nan=0) - 0.1) / 0.6, 0, 1))
-        rgba[..., 3] = np.where(np.nan_to_num(dnbr, nan=0) > 0.27, 0.8, 0)  # USGS: moderate severity and above
+        rgba[..., 3] = np.where(np.nan_to_num(dnbr, nan=0) > 0.27, 0.8, 0)
         plt.imsave(docs / "s2_dnbr.png", rgba)
         (docs / "s2_dnbr.json").write_text(json.dumps({"bounds": [b.left, b.bottom, b.right, b.top]}))
     snow = float((pre["scl"] == 11).mean())
     if snow > 0.3:
         print(f"WARNING: {pre_date} is {snow:.0%} snow-covered; dNBR is not usable, choose another pre-event date.")
+    # Post-event NBR near the site vs. the ring (printed only, not written to CSV).
+    # SR: NBR posle događaja kod lokacije i u prstenu (samo ispis, ne ide u CSV).
     pv = post["nbr"].copy()
     pv[np.isin(post["scl"], list(SCL_BAD))] = np.nan
     stats.append({"zone": f"NBR {POST}: 300 m circle / 1-3 km ring",

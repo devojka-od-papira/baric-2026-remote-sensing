@@ -13,6 +13,15 @@ Outputs: baric_passes.csv, baric_passes_in_swath.csv and baric_passes.czml.
 Note: orbit_explorer currently reads data/inputs/ relative to the working
 directory, so run this from the satellite-orbit-explorer root or set
 PYTHONPATH accordingly.
+
+SR: Preleti satelita za posmatranje Zemlje iznad Bariča, 12-20. decembar 2026.
+Orbite se propagiraju modelom SGP4 iz zamrznutih GP elemenata (archive/gp/),
+a uglovi posmatranja i detekcija preleta dolaze iz orbit_explorer-a. Za svaki
+prelet modul daje vreme najveće elevacije (UTC i lokalno), najveću elevaciju,
+udaljenost Bariča od podsatelitske tačke i procenu da li je Barič bio u traci
+snimanja instrumenta. Izlaz: baric_passes.csv, baric_passes_in_swath.csv i
+baric_passes.czml. Napomena: orbit_explorer za sada čita data/inputs/ relativno
+od radnog direktorijuma, pa se modul pokreće iz korena satellite-orbit-explorer-a.
 """
 
 import json
@@ -31,24 +40,33 @@ from orbit_explorer.visibility import Station, find_passes, look_angles
 BARIC = Station("Barič", 44.65, 20.25, 0.08)
 START = datetime(2026, 12, 12, tzinfo=timezone.utc)
 END = datetime(2026, 12, 21, tzinfo=timezone.utc)
-STEP_S = 10.0
-EARTH_R_KM = 6371.0
-LOCAL = timezone(timedelta(hours=1))  # CET
+STEP_S = 10.0  # propagation step, s / korak propagacije, s
+EARTH_R_KM = 6371.0  # mean Earth radius / srednji poluprečnik Zemlje
+LOCAL = timezone(timedelta(hours=1))  # CET, local time in Serbia / lokalno vreme u Srbiji
 
 
 @dataclass(frozen=True)
 class Instrument:
+    """Simplified imaging geometry of one instrument.
+
+    SR: Pojednostavljena geometrija snimanja jednog instrumenta.
+    """
+
     name: str
-    min_offset_km: float  # minimum swath distance from the sub-satellite point
-    max_offset_km: float  # maximum swath distance from the sub-satellite point
-    daylight_only: bool
-    right_looking: bool = False  # SAR looks only to the right of the ground track
+    min_offset_km: float  # inner swath edge from the sub-satellite point / unutrašnja ivica trake
+    max_offset_km: float  # outer swath edge from the sub-satellite point / spoljna ivica trake
+    daylight_only: bool  # optical sensor, needs sunlight / optički senzor, treba mu dnevna svetlost
+    right_looking: bool = False  # SAR looks right of the ground track / SAR gleda desno od putanje
 
 
 # Approximate swath geometry from public mission specifications. Sentinel-1 IW:
 # incidence angle 29-46°, about 340-625 km from the sub-satellite point, right-looking.
 # This tells where an acquisition is POSSIBLE; whether one was actually made must
 # be checked in the catalogue (Sentinel-1 does not acquire on every pass).
+# SR: Približna geometrija trake iz javnih specifikacija misija. Sentinel-1 IW:
+# upadni ugao 29-46°, oko 340-625 km od podsatelitske tačke, gleda udesno. Ovo
+# pokazuje gde je snimak MOGUĆ; da li je zaista napravljen proverava se u katalogu
+# (Sentinel-1 ne snima na svakom preletu).
 INSTRUMENTS = {
     "SENTINEL-1": Instrument("SAR IW", 340, 625, False, right_looking=True),
     "SENTINEL-2": Instrument("MSI (290 km)", 0, 145, True),
@@ -57,6 +75,8 @@ INSTRUMENTS = {
     "SUOMI NPP": Instrument("VIIRS (3040 km)", 0, 1520, False),
 }
 
+# Satellites included in the analysis (names as in the CelesTrak GP files).
+# SR: Sateliti obuhvaćeni analizom (nazivi kao u CelesTrak GP fajlovima).
 WANTED = (
     "SENTINEL-1A", "SENTINEL-1C", "SENTINEL-1D",
     "SENTINEL-2A", "SENTINEL-2B", "SENTINEL-2C",
@@ -66,6 +86,10 @@ WANTED = (
 
 
 def instrument_for(name: str) -> Instrument:
+    """Return the instrument geometry for a satellite name, matched by prefix.
+
+    SR: Vraća geometriju instrumenta za naziv satelita (poklapanje po prefiksu).
+    """
     for prefix, inst in INSTRUMENTS.items():
         if name.startswith(prefix):
             return inst
@@ -73,6 +97,10 @@ def instrument_for(name: str) -> Instrument:
 
 
 def load_tles(snapshot: Path) -> dict[str, Satrec]:
+    """Read the wanted satellites from all three-line TLE files in a snapshot folder.
+
+    SR: Učitava tražene satelite iz svih TLE fajlova (po tri reda) u folderu snimka.
+    """
     sats = {}
     for path in sorted(snapshot.glob("*.tle")):
         lines = [ln.rstrip() for ln in path.read_text().splitlines() if ln.strip()]
@@ -87,6 +115,10 @@ def load_tles(snapshot: Path) -> dict[str, Satrec]:
 
 
 def propagate(sat: Satrec, t_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Propagate with SGP4; t_s are seconds from START. Returns TEME position and velocity (km, km/s).
+
+    SR: Propagacija modelom SGP4; t_s su sekunde od START. Vraća položaj i brzinu u TEME (km, km/s).
+    """
     jd0, fr0 = jday(START.year, START.month, START.day, 0, 0, 0)
     err, r, v = sat.sgp4_array(np.full_like(t_s, jd0), fr0 + t_s / 86400)
     if np.any(err):
@@ -95,6 +127,10 @@ def propagate(sat: Satrec, t_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def ground_distance_km(lat1, lon1, lat2, lon2) -> np.ndarray:
+    """Great-circle distance on a spherical Earth, km.
+
+    SR: Rastojanje po velikom krugu na sfernoj Zemlji, km.
+    """
     p1, p2 = np.radians(lat1), np.radians(lat2)
     dl = np.radians(lon2 - lon1)
     c = np.sin(p1) * np.sin(p2) + np.cos(p1) * np.cos(p2) * np.cos(dl)
@@ -102,7 +138,10 @@ def ground_distance_km(lat1, lon1, lat2, lon2) -> np.ndarray:
 
 
 def solar_elevation_deg(when: datetime, lat: float, lon: float) -> float:
-    """Solar elevation (NOAA approximation); sufficient for a day/night flag."""
+    """Solar elevation in degrees (NOAA approximation); sufficient for a day/night flag.
+
+    SR: Visina Sunca u stepenima (NOAA aproksimacija); dovoljna za razlikovanje dana i noći.
+    """
     doy = when.timetuple().tm_yday
     hour = when.hour + when.minute / 60 + when.second / 3600
     g = 2 * np.pi / 365 * (doy - 1 + (hour - 12) / 24)
@@ -119,6 +158,13 @@ def solar_elevation_deg(when: datetime, lat: float, lon: float) -> float:
 
 
 def compute(snapshot: Path) -> tuple[pd.DataFrame, dict]:
+    """Find all passes above the horizon and classify whether Barič was in the swath.
+
+    Returns the pass table and the sampled ECEF tracks used for the CZML export.
+
+    SR: Pronalazi sve prelete iznad horizonta i procenjuje da li je Barič bio u traci
+    snimanja. Vraća tabelu preleta i uzorkovane ECEF putanje za CZML izvoz.
+    """
     t = np.arange(0, (END - START).total_seconds() + STEP_S, STEP_S)
     theta = gmst_rad(t, START)
     rows, tracks = [], {}
@@ -134,7 +180,8 @@ def compute(snapshot: Path) -> tuple[pd.DataFrame, dict]:
             i = int(np.argmin(np.abs(t - p.max_s)))
             when = START + timedelta(seconds=float(t[i]))
             sun = solar_elevation_deg(when, BARIC.lat_deg, BARIC.lon_deg)
-            # Side: Barič is right of the ground track if (v x r) . (site - sat) > 0
+            # Side: Barič is right of the ground track if (v x r) . (site - sat) > 0.
+            # SR: Barič je desno od pravca kretanja ako je (v x r) . (lokacija - satelit) > 0.
             vel_dir = v[i] / np.linalg.norm(v[i])
             right = np.cross(vel_dir, r[i] / np.linalg.norm(r[i]))
             site_eci = np.linalg.solve(
@@ -165,11 +212,19 @@ def compute(snapshot: Path) -> tuple[pd.DataFrame, dict]:
 
 
 def look_site_ecef() -> np.ndarray:
+    """ECEF position of Barič, km.
+
+    SR: ECEF položaj Bariča, km.
+    """
     from orbit_explorer.frames import geodetic_to_ecef
     return geodetic_to_ecef(BARIC.lat_deg, BARIC.lon_deg, BARIC.height_km)[0]
 
 
 def to_czml(df: pd.DataFrame, data: dict, sample_every: int = 6) -> list[dict]:
+    """Build a CZML document with satellite tracks and a bilingual pass list for CesiumJS.
+
+    SR: Pravi CZML dokument sa putanjama satelita i dvojezičnim spiskom preleta za CesiumJS.
+    """
     iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
     interval = f"{iso(START)}/{iso(END)}"
     doc = [{
@@ -205,6 +260,10 @@ def to_czml(df: pd.DataFrame, data: dict, sample_every: int = 6) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """CLI: python -m baric.passes <gp_snapshot_dir> <output_dir>.
+
+    SR: Komandna linija: python -m baric.passes <folder_gp_snimka> <izlazni_folder>.
+    """
     argv = sys.argv[1:] if argv is None else argv
     snapshot, out = Path(argv[0]), Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)

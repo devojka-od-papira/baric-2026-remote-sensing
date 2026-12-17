@@ -26,6 +26,28 @@ Sources (all open, no account needed):
     python -m baric.exposure [outputs/]
 
 Outputs: outputs/baric_exposure_*.csv / .geojson (maps: baric.exposure_maps).
+
+SR: Izloženost oko industrijskog kompleksa u Bariču (zone od 500 m, 1 km i 2 km).
+Za svaku zonu broji šta se u njoj nalazilo: zgrade, osetljive objekte (škole,
+vrtiće, zdravstvene ustanove, verske objekte, poštu i javne službe), modelovani
+broj stanovnika i nadmorsku visinu terena.
+
+Sve brojke opisuju izloženost (ko je živeo i šta je postojalo u zoni). To nisu
+procene žrtava ili štete; takvi podaci dolaze samo iz zvaničnih izvora.
+
+Zone se prave na dva načina:
+  * od granice kompleksa (OSM namena zemljišta), bez samog kompleksa, kao u
+    planiranju namene prostora oko opasnih postrojenja (Seveso III, čl. 13);
+  * od lokacije požara, težišta FIRMS VIIRS detekcija od 12. 12. 2026. ponderisanog
+    snagom zračenja požara (FRP; u trenutnoj arhivi: dva NOAA-21 piksela u 10:34 UTC),
+    uključujući kompleks.
+
+Izvori (svi otvoreni, bez naloga): zgrade, namena zemljišta i mesta iz Overture
+Maps (OpenStreetMap, ODbL; Microsoft ML Buildings, CDLA-Permissive-2.0);
+stanovništvo iz Meta Data for Good / CIESIN HRSL v1.5 (~30 m, procena za 2020,
+CC BY 4.0), uz opcioni lokalni GHSL GHS-POP raster za poređenje (ghsl_path);
+teren iz Copernicus DEM GLO-30; lokacija požara iz NASA FIRMS VIIRS (archive/firms/).
+Izlaz: outputs/baric_exposure_*.csv / .geojson (karte pravi baric.exposure_maps).
 """
 
 from __future__ import annotations
@@ -42,13 +64,15 @@ import rasterio
 import shapely
 from rasterio.mask import mask as rio_mask
 
+# Data sources (fixed release / tile for reproducibility).
+# SR: Izvori podataka (fiksno izdanje i pločica radi ponovljivosti).
 OVERTURE_RELEASE = "2026-11-18.0"
 OVERTURE_BUCKET = "overturemaps-us-west-2"
 HRSL_URL = (
     "https://dataforgood-fb-data.s3.amazonaws.com/hrsl-cogs/{layer}/v1.5/"
     "cog_globallat_40_lon_20_{short}-v1.5.1.tif"
 )
-HRSL_LAYERS = {  # output column -> (S3 folder, file infix)
+HRSL_LAYERS = {  # output column -> (S3 folder, file infix) / izlazna kolona -> (S3 folder, deo imena fajla)
     "population_hrsl": ("hrsl_general", "general"),
     "population_60plus_hrsl": ("hrsl_elderly_60_plus", "elderly_60_plus"),
     "population_under5_hrsl": ("hrsl_children_under_five", "children_under_five"),
@@ -59,25 +83,30 @@ DEM_URL = (
     "Copernicus_DSM_COG_10_N44_00_E020_00_DEM.tif"
 )
 
-CRS_M = "EPSG:32634"  # UTM 34N, metres
-RINGS_M = (500, 1000, 2000)
-BBOX = (20.20, 44.62, 20.33, 44.69)  # 2 km around the complex plus margin (lon/lat)
+CRS_M = "EPSG:32634"  # UTM 34N, metres / metri
+RINGS_M = (500, 1000, 2000)  # zone radii / poluprečnici zona
+BBOX = (20.20, 44.62, 20.33, 44.69)  # 2 km around the complex plus margin (lon/lat) / 2 km oko kompleksa uz rezervu
 EVENT_DATE = "2026-12-12"
-SITE_NAME = "Прва Искра"  # OSM name of the industrial land-use polygon
-SITE_MERGE_GAP_M = 30  # adjacent industrial polygons closer than this join the site
-DEDUP_DISTANCE_M = 75  # same facility type closer than this is counted once
+SITE_NAME = "Прва Искра"  # OSM name of the industrial land-use polygon / OSM naziv industrijskog poligona
+SITE_MERGE_GAP_M = 30  # closer industrial polygons join the site / bliži industrijski poligoni pripajaju se kompleksu
+DEDUP_DISTANCE_M = 75  # same facility type closer than this counts once / isti tip objekta bliži od ovoga broji se jednom
 
 # Illustration only, after IATG 01.80 / NATO AASTP-1 for hazard division 1.1:
 # inhabited building distance IBD ~ 22.2 * Q^(1/3) m, Q = net explosive quantity in kg
 # (expression for larger quantities). The quantities are EXAMPLES, not information
 # about what was stored on site.
+# SR: Samo ilustracija, prema IATG 01.80 / NATO AASTP-1 za klasu opasnosti 1.1:
+# rastojanje do naseljenih zgrada IBD ~ 22,2 * Q^(1/3) m, Q = neto eksplozivna masa u kg
+# (izraz za veće količine). Količine su PRIMERI, a ne podatak o tome šta je bilo uskladišteno.
 IATG_IBD_K = 22.2
 IATG_EXAMPLE_NEQ_KG = (10_000, 50_000, 100_000)
 
+# Overture building classes counted as residential. / Overture klase zgrada koje se broje kao stambene.
 RESIDENTIAL_CLASSES = {"house", "apartments", "residential", "houseboat",
                        "detached", "semidetached_house", "terrace", "bungalow"}
 
 # (category, land_use class, building class, place basic_category)
+# SR: (kategorija, klasa namene zemljišta, klasa zgrade, osnovna kategorija mesta)
 FACILITY_RULES = [
     ("school", {"school"}, {"school"}, {"school", "elementary_school", "high_school"}),
     ("kindergarten", {"kindergarten"}, {"kindergarten"},
@@ -93,6 +122,7 @@ FACILITY_CATEGORIES = [r[0] for r in FACILITY_RULES]
 
 
 def repo_root() -> Path:
+    """Repository root (two levels above src/baric/). / Koren repozitorijuma (dva nivoa iznad src/baric/)."""
     return Path(__file__).resolve().parents[2]
 
 
@@ -101,7 +131,12 @@ def firms_detections(root: Path | None = None) -> gpd.GeoDataFrame:
     """FIRMS VIIRS (375 m) detections from archive/firms/ inside BBOX on the event date.
 
     MODIS (1 km) files are skipped. Rolling 7-day snapshots overlap, so detections
-    repeated across snapshots are kept once."""
+    repeated across snapshots are kept once.
+
+    SR: FIRMS VIIRS (375 m) detekcije iz archive/firms/ unutar BBOX na dan događaja.
+    MODIS (1 km) fajlovi se preskaču. Sedmodnevni snimci se preklapaju, pa se
+    detekcije koje se ponavljaju računaju jednom.
+    """
     root = root or repo_root()
     x0, y0, x1, y1 = BBOX
     frames = []
@@ -121,7 +156,10 @@ def firms_detections(root: Path | None = None) -> gpd.GeoDataFrame:
 
 
 def firms_center(det: gpd.GeoDataFrame) -> shapely.Point:
-    """Centroid of the detections weighted by fire radiative power (FRP)."""
+    """Centroid of the detections weighted by fire radiative power (FRP).
+
+    SR: Težište detekcija ponderisano snagom zračenja požara (FRP).
+    """
     w = det.frp.to_numpy()
     return shapely.Point(np.average(det.longitude, weights=w),
                          np.average(det.latitude, weights=w))
@@ -129,11 +167,16 @@ def firms_center(det: gpd.GeoDataFrame) -> shapely.Point:
 
 # -------------------------------------------------------------------------- Overture
 def _overture_query(theme: str, typ: str, bbox, columns) -> gpd.GeoDataFrame:
+    """Read one Overture theme/type for a bbox directly from the public S3 GeoParquet.
+
+    SR: Čita jednu Overture temu/tip za zadati obuhvat direktno iz javnog S3 GeoParquet-a.
+    """
     import pyarrow.compute as pc
     import pyarrow.dataset as ds
     import pyarrow.fs as pafs
 
     kw = {"anonymous": True, "region": "us-west-2"}
+    # Honour an HTTPS proxy if one is configured. / Koristi HTTPS proksi ako je podešen.
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
     if proxy:
         kw["proxy_options"] = proxy
@@ -154,7 +197,10 @@ def _overture_query(theme: str, typ: str, bbox, columns) -> gpd.GeoDataFrame:
 
 
 def load_overture(cache: Path, bbox=BBOX) -> dict[str, gpd.GeoDataFrame]:
-    """Buildings, land use and places, cached as GeoParquet in data/overture/."""
+    """Buildings, land use and places, cached as GeoParquet in data/overture/.
+
+    SR: Zgrade, namena zemljišta i mesta, keširani kao GeoParquet u data/overture/.
+    """
     cache.mkdir(parents=True, exist_ok=True)
     spec = {
         "buildings": ("buildings", "building", ["id", "names", "class", "subtype", "height",
@@ -173,7 +219,11 @@ def load_overture(cache: Path, bbox=BBOX) -> dict[str, gpd.GeoDataFrame]:
 
 def site_polygon(land_use: gpd.GeoDataFrame) -> shapely.Geometry:
     """The complex: the named OSM industrial polygon plus industrial polygons that
-    touch it or lie within SITE_MERGE_GAP_M of it (repeated until nothing is added)."""
+    touch it or lie within SITE_MERGE_GAP_M of it (repeated until nothing is added).
+
+    SR: Kompleks: imenovani OSM industrijski poligon i industrijski poligoni koji ga
+    dodiruju ili su na manje od SITE_MERGE_GAP_M (ponavlja se dok se ništa ne doda).
+    """
     ind = land_use[land_use["class"] == "industrial"].to_crs(CRS_M)
     core = ind[ind["name"] == SITE_NAME]
     if core.empty:
@@ -189,14 +239,20 @@ def site_polygon(land_use: gpd.GeoDataFrame) -> shapely.Geometry:
 # ----------------------------------------------------------------------------- zones
 @dataclass
 class Zones:
+    """A set of zones around one reference geometry. / Skup zona oko jedne referentne geometrije."""
+
     reference: str
-    geom: shapely.Geometry  # in CRS_M
-    gdf: gpd.GeoDataFrame   # rings and cumulative zones, in CRS_M
+    geom: shapely.Geometry  # in CRS_M / u CRS_M
+    gdf: gpd.GeoDataFrame   # rings and cumulative zones, in CRS_M / prstenovi i kumulativne zone
 
 
 def make_zones(ref_geom: shapely.Geometry, reference: str, rings=RINGS_M) -> Zones:
     """Rings 0-500, 500-1000, 1000-2000 m and cumulative zones around a point or polygon.
-    For a polygon the polygon itself is excluded."""
+    For a polygon the polygon itself is excluded.
+
+    SR: Prstenovi 0-500, 500-1000, 1000-2000 m i kumulativne zone oko tačke ili poligona.
+    Kod poligona se sam poligon isključuje.
+    """
     inner = ref_geom if ref_geom.area > 0 else shapely.Point()
     rows, prev, prev_r = [], inner, 0
     for r in rings:
@@ -216,7 +272,13 @@ def sensitive_facilities(ov: dict[str, gpd.GeoDataFrame]) -> gpd.GeoDataFrame:
     Priority: OSM land use > OSM building > Overture place; the same category within
     DEDUP_DISTANCE_M is counted once. Names are kept only for OSM features (public
     institutions); Overture places are mostly businesses and private practices, so
-    their names are dropped."""
+    their names are dropped.
+
+    SR: Osetljivi objekti iz tri sloja, po jedna tačka, u CRS_M. Prioritet: OSM namena
+    zemljišta > OSM zgrada > Overture mesto; ista kategorija na manje od DEDUP_DISTANCE_M
+    broji se jednom. Nazivi se čuvaju samo za OSM objekte (javne ustanove); Overture
+    mesta su uglavnom firme i privatne ordinacije, pa se njihovi nazivi izostavljaju.
+    """
     pts = []
     for cat, lu_cls, b_cls, p_cls in FACILITY_RULES:
         for layer, col, vals, rank in (("land_use", "class", lu_cls, 0),
@@ -240,18 +302,26 @@ def sensitive_facilities(ov: dict[str, gpd.GeoDataFrame]) -> gpd.GeoDataFrame:
 
 # --------------------------------------------------------------------------- rasters
 def _masked(src, geom):
+    """Valid pixel values inside geom. / Važeće vrednosti piksela unutar geom."""
     arr, _ = rio_mask(src, [geom], crop=True, filled=True, nodata=np.nan)
     return arr[np.isfinite(arr)]
 
 
 def raster_sum(url: str, zones: gpd.GeoDataFrame) -> list[float]:
-    """Sum of pixels whose centre falls in each zone."""
+    """Sum of pixels whose centre falls in each zone.
+
+    SR: Zbir piksela čiji centar pada u svaku zonu.
+    """
     with rasterio.open(url) as src:
         geoms = zones.to_crs(src.crs).geometry
         return [0.0 if g.is_empty else float(_masked(src, g).sum()) for g in geoms]
 
 
 def raster_min_mean_max(url: str, zones: gpd.GeoDataFrame) -> list[tuple[float, float, float]]:
+    """Minimum, mean and maximum pixel value per zone (NaN for an empty zone).
+
+    SR: Najmanja, srednja i najveća vrednost piksela po zoni (NaN za praznu zonu).
+    """
     with rasterio.open(url) as src:
         out = []
         for g in zones.to_crs(src.crs).geometry:
@@ -264,6 +334,10 @@ def raster_min_mean_max(url: str, zones: gpd.GeoDataFrame) -> list[tuple[float, 
 # -------------------------------------------------------------------------- exposure
 def exposure_table(z: Zones, buildings: gpd.GeoDataFrame, facilities: gpd.GeoDataFrame,
                    ghsl_path: str | None = None) -> pd.DataFrame:
+    """Per-zone counts of buildings and facilities, modelled population and terrain height.
+
+    SR: Po zonama: broj zgrada i objekata, modelovano stanovništvo i visina terena.
+    """
     zones = z.gdf
     b = buildings.to_crs(CRS_M)
     b = b.assign(footprint_m2=b.area, residential=b["class"].isin(RESIDENTIAL_CLASSES),
@@ -295,7 +369,11 @@ def exposure_table(z: Zones, buildings: gpd.GeoDataFrame, facilities: gpd.GeoDat
 def iatg_illustration(z: Zones, buildings: gpd.GeoDataFrame, site: shapely.Geometry,
                       neq_kg=IATG_EXAMPLE_NEQ_KG) -> pd.DataFrame:
     """ILLUSTRATION: buildings outside the complex within IBD = 22.2 * Q^(1/3) of the
-    reference for example quantities. Not information about actual quantities."""
+    reference for example quantities. Not information about actual quantities.
+
+    SR: ILUSTRACIJA: zgrade van kompleksa na rastojanju manjem od IBD = 22,2 * Q^(1/3)
+    od reference, za primere količina. Nije podatak o stvarnim količinama.
+    """
     pts = buildings.to_crs(CRS_M).representative_point()
     pts = pts[~pts.within(site)]
     rows = []
@@ -309,7 +387,10 @@ def iatg_illustration(z: Zones, buildings: gpd.GeoDataFrame, site: shapely.Geome
 def nearest_distances(site: shapely.Geometry, buildings: gpd.GeoDataFrame,
                       facilities: gpd.GeoDataFrame) -> pd.DataFrame:
     """Distance from the boundary of the complex to the nearest building and to the
-    nearest facility of each category."""
+    nearest facility of each category.
+
+    SR: Rastojanje od granice kompleksa do najbliže zgrade i najbližeg objekta svake kategorije.
+    """
     b = buildings.to_crs(CRS_M)
     b = b[~b.representative_point().within(site)]
     res = b[b["class"].isin(RESIDENTIAL_CLASSES)]
@@ -329,6 +410,10 @@ def nearest_distances(site: shapely.Geometry, buildings: gpd.GeoDataFrame,
 
 # ------------------------------------------------------------------------------- run
 def run(out_dir: Path | None = None, ghsl_path: str | None = None) -> dict:
+    """Run the full exposure analysis, write outputs and return intermediate results for maps.
+
+    SR: Pokreće celu analizu izloženosti, upisuje izlaze i vraća međurezultate za karte.
+    """
     root = repo_root()
     out_dir = Path(out_dir or root / "outputs")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -346,6 +431,7 @@ def run(out_dir: Path | None = None, ghsl_path: str | None = None) -> dict:
     iatg = iatg_illustration(zones_fire, ov["buildings"], site)
     nearest = nearest_distances(site, ov["buildings"], facilities)
 
+    # Write tables and GeoJSON layers. / Upis tabela i GeoJSON slojeva.
     table.round(3).to_csv(out_dir / "baric_exposure_zones.csv", index=False)
     iatg.to_csv(out_dir / "baric_exposure_iatg_illustration.csv", index=False)
     nearest.to_csv(out_dir / "baric_exposure_nearest.csv", index=False)
@@ -365,6 +451,7 @@ def run(out_dir: Path | None = None, ghsl_path: str | None = None) -> dict:
 
 
 if __name__ == "__main__":
+    # CLI: python -m baric.exposure [outputs/] / Komandna linija
     r = run(sys.argv[1] if len(sys.argv) > 1 else None)
     pd.set_option("display.width", 250, "display.max_columns", 40)
     print(r["table"].to_string())
