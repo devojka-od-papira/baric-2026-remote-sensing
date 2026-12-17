@@ -90,6 +90,7 @@ def token_file() -> Path:
 
     SR: Fajl sa tokenom koji upisuje `eumdac auth`, bez pravljenja foldera.
     """
+    load_env()
     return Path(os.environ.get("EUMDAC_HOME", Path.home() / ".eumdac")) / "tokens"
 
 
@@ -127,31 +128,43 @@ Nalozi sa prijavom preko Google-a: python -m baric.meteosat login-browser"""
 def datastore():
     """Authenticated eumdac DataStore client (API v2 OAuth2, or legacy v1 key as fallback).
 
-    SR: Prijavljen eumdac DataStore klijent (API v2 OAuth2, ili stari v1 ključ kao rezerva).
+    The login actually used is stored in the client's `login_mode` attribute.
+
+    SR: Prijavljen eumdac DataStore klijent (API v2 OAuth2, ili stari v1 ključ kao
+    rezerva). Stvarno korišćena prijava je u atributu `login_mode`.
     """
     import eumdac
     from eumdac.auth import AuthError, Creds
     from eumdac.token import OAuth2Token
+
+    def client(token, mode):
+        ds = eumdac.DataStore(token)
+        ds.login_mode = mode
+        return ds
+
     mode = auth_mode()
-    if mode in ("oauth2-env", "oauth2-token"):
+    if mode == "oauth2-env":
+        token = OAuth2Token()
+        token.set_credentials(Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"]))
+        try:
+            # Log in with these credentials even if another account's token is cached.
+            # SR: Prijava ovim podacima čak i ako je sačuvan token drugog naloga.
+            token.manager.update_token(force_recreate=True)
+            return client(token, mode)
+        except AuthError as exc:
+            print(f"warning: EUMDAC_USER/EUMDAC_PW login failed ({exc}).", file=sys.stderr)
+            mode = "oauth2-token" if token_file().exists() else "legacy-key"
+    if mode == "oauth2-token":
         token = OAuth2Token()
         try:
-            if mode == "oauth2-env":
-                token.set_credentials(Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"]))
-                # Log in with these credentials even if another account's token is cached.
-                # SR: Prijava ovim podacima čak i ako je sačuvan token drugog naloga.
-                token.manager.update_token(force_recreate=True)
-            else:
-                token.manager.update_token()
-            return eumdac.DataStore(token)
+            token.manager.update_token()
+            return client(token, mode)
         except AuthError as exc:
-            if mode == "oauth2-env" or not legacy_key():
-                raise SystemExit(f"EUMETSAT login failed: {exc}\n{NO_LOGIN_HELP}")
             print(f"warning: saved EUMETSAT token not usable ({exc}).", file=sys.stderr)
     if legacy_key():
         print("warning: using the legacy EUMETSAT consumer key (API v1); run 'eumdac auth --interactive'.",
               file=sys.stderr)
-        return eumdac.DataStore(eumdac.AccessToken(legacy_key()))
+        return client(eumdac.AccessToken(legacy_key()), "legacy-key")
     raise SystemExit(NO_LOGIN_HELP)
 
 
@@ -228,7 +241,7 @@ def diagnose() -> None:
     import requests
     ds = datastore()
     print("eumdac", eumdac.__version__)
-    print("login:", auth_mode())
+    print("login:", ds.login_mode)
     print("download base URL:", ds.urls.get("datastore", "download"))
     print("EUMDAC_* variables:", sorted(k for k in os.environ if k.startswith("EUMDAC")) or "none")
     tests = dict(COLLECTIONS, li="EO:EUM:DAT:0691", rss="EO:EUM:DAT:MSG:MSG15-RSS")
