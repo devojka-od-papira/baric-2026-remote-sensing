@@ -4,6 +4,10 @@
 
 Outputs: outputs/baric_exposure_map.png, outputs/baric_exposure_population.png,
 outputs/baric_exposure_map.html.
+
+SR: Slike izloženosti: statička karta (PNG), stanovništvo po prstenovima (PNG) i
+interaktivna karta (HTML). Izlaz: outputs/baric_exposure_map.png,
+outputs/baric_exposure_population.png, outputs/baric_exposure_map.html.
 """
 
 from __future__ import annotations
@@ -25,18 +29,20 @@ from rasterio.vrt import WarpedVRT
 
 from .exposure import CRS_M, DEM_URL, HRSL_URL, RINGS_M, run
 
+# Map styling. / Stil karata.
 RING_COLORS = {500: "#0f4a96", 1000: "#2370cd", 2000: "#6aabf1"}
 SITE_COLOR = "#dc3c3d"
 TEXT = "#191919"
 TEXT2 = "#666666"
-FACILITY_STYLE = {  # category -> (marker, colour, legend label)
+FACILITY_STYLE = {  # category -> (marker, colour, legend label) / kategorija -> (oznaka, boja, legenda)
     "school": ("s", "#191919", "school"),
     "kindergarten": ("D", "#191919", "kindergarten"),
     "healthcare": ("P", "#191919", "healthcare"),
     "place_of_worship": ("^", "#666666", "place of worship"),
     "post_public_service": ("o", "#666666", "post office / public service"),
 }
-LABEL_OFFSET = {"school": (8, 6), "kindergarten": (-8, -18)}  # points, avoids overlap
+LABEL_OFFSET = {"school": (8, 6), "kindergarten": (-8, -18)}  # points, avoids overlap / pomak natpisa da se ne preklapaju
+# Source and disclaimer note printed on every figure. / Napomena o izvorima i ograničenjima na svakoj slici.
 SOURCE_NOTE = (
     "Sources: buildings and land use © OpenStreetMap contributors (ODbL) and Microsoft ML "
     "Buildings via Overture Maps 2026-11-18; population: Meta/CIESIN HRSL v1.5 (CC BY 4.0, "
@@ -46,17 +52,24 @@ SOURCE_NOTE = (
 
 
 def _name(feature, default: str) -> str:
-    """Facility name, or default when the name is missing (None or NaN)."""
+    """Facility name, or default when the name is missing (None or NaN).
+
+    SR: Naziv objekta, ili default kada naziv nedostaje (None ili NaN).
+    """
     n = feature["name"]
     return n if isinstance(n, str) and n else default
 
 
 def _label(r: int) -> str:
+    """Distance label: 500 m, 1 km, 2 km. / Natpis rastojanja: 500 m, 1 km, 2 km."""
     return f"{r} m" if r < 1000 else f"{r // 1000} km"
 
 
 def _read_warped(url: str, bounds_m, res: float) -> np.ndarray:
-    """Raster resampled onto a CRS_M grid covering bounds_m at resolution res (m)."""
+    """Raster resampled onto a CRS_M grid covering bounds_m at resolution res (m).
+
+    SR: Raster prebačen na CRS_M mrežu koja pokriva bounds_m, sa rezolucijom res (m).
+    """
     w = int((bounds_m[2] - bounds_m[0]) / res)
     h = int((bounds_m[3] - bounds_m[1]) / res)
     tr = from_origin(bounds_m[0], bounds_m[3], res, res)
@@ -67,6 +80,11 @@ def _read_warped(url: str, bounds_m, res: float) -> np.ndarray:
 
 
 def static_map(r: dict, path: Path, pad: float = 2600) -> None:
+    """Static map: hillshade, HRSL population, buildings, site, zone rings, FIRMS and facilities.
+
+    SR: Statička karta: senčeni reljef, HRSL stanovništvo, zgrade, kompleks, prstenovi zona,
+    FIRMS detekcije i osetljivi objekti.
+    """
     site = r["site"]
     x0, y0, x1, y1 = site.bounds
     b = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
@@ -83,6 +101,7 @@ def static_map(r: dict, path: Path, pad: float = 2600) -> None:
     pim = ax.imshow(np.ma.masked_where(~populated, pop), cmap="Oranges", extent=ext,
                     alpha=0.75, vmin=0, vmax=np.nanpercentile(pop[populated], 98))
 
+    # Buildings, site and zone rings with distance labels. / Zgrade, kompleks i prstenovi sa natpisima.
     r["ov"]["buildings"].to_crs(CRS_M).plot(ax=ax, color="#383838", linewidth=0, zorder=3)
     gpd.GeoSeries([site], crs=CRS_M).plot(ax=ax, facecolor=SITE_COLOR, alpha=0.18,
                                           edgecolor=SITE_COLOR, linewidth=1.5, zorder=4)
@@ -96,6 +115,8 @@ def static_map(r: dict, path: Path, pad: float = 2600) -> None:
                     fontsize=10, color=TEXT, weight="bold", zorder=7,
                     bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.8))
 
+    # FIRMS detections and facilities; schools and kindergartens labelled with distance.
+    # SR: FIRMS detekcije i objekti; škole i vrtići označeni sa rastojanjem.
     det = r["det"].to_crs(CRS_M)
     ax.scatter(det.geometry.x, det.geometry.y, s=220, marker="*", color=SITE_COLOR,
                edgecolor="white", linewidth=1, zorder=8)
@@ -125,10 +146,11 @@ def static_map(r: dict, path: Path, pad: float = 2600) -> None:
     ax.set_ylabel("")
     for s in ax.spines.values():
         s.set_color("#cccccc")
-    sx, sy = b[0] + 300, b[1] + 300  # 1 km scale bar
+    sx, sy = b[0] + 300, b[1] + 300  # 1 km scale bar / razmernik od 1 km
     ax.plot([sx, sx + 1000], [sy, sy], color=TEXT, lw=3, solid_capstyle="butt")
     ax.text(sx + 500, sy + 80, "1 km", ha="center", fontsize=9, color=TEXT)
 
+    # Legend, colour bar, title and source note. / Legenda, skala boja, naslov i izvori.
     handles = [
         Patch(facecolor=SITE_COLOR, alpha=0.3, edgecolor=SITE_COLOR,
               label="Prva Iskra complex (OSM land use)"),
@@ -155,7 +177,10 @@ def static_map(r: dict, path: Path, pad: float = 2600) -> None:
 
 
 def population_chart(table, path: Path) -> None:
-    """Modelled residents per ring around the site boundary (single series)."""
+    """Modelled residents per ring around the site boundary (single series).
+
+    SR: Modelovani broj stanovnika po prstenu oko granice kompleksa (jedna serija).
+    """
     t = table[table.reference.str.startswith("site") & (table.kind == "ring")]
     fig, ax = plt.subplots(figsize=(7, 3.4), dpi=150)
     y = np.arange(len(t))[::-1]
@@ -180,6 +205,10 @@ def population_chart(table, path: Path) -> None:
 
 
 def interactive_map(r: dict, path: Path) -> None:
+    """Folium map with both zone sets, the site, FIRMS detections and facilities as toggleable layers.
+
+    SR: Folium karta sa oba skupa zona, kompleksom, FIRMS detekcijama i objektima kao slojevima.
+    """
     import folium
 
     site = gpd.GeoSeries([r["site"]], crs=CRS_M).to_crs("EPSG:4326")
@@ -228,6 +257,7 @@ def interactive_map(r: dict, path: Path) -> None:
 
 
 def make_all(r: dict) -> None:
+    """Write all three figures to r["out_dir"]. / Upisuje sve tri slike u r["out_dir"]."""
     out = r["out_dir"]
     static_map(r, out / "baric_exposure_map.png")
     population_chart(r["table"], out / "baric_exposure_population.png")
@@ -235,4 +265,5 @@ def make_all(r: dict) -> None:
 
 
 if __name__ == "__main__":
+    # CLI: python -m baric.exposure_maps [outputs/] / Komandna linija
     make_all(run(sys.argv[1] if len(sys.argv) > 1 else None))
