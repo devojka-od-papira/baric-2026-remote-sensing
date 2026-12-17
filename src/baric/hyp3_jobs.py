@@ -171,7 +171,8 @@ def clip_rtc_zip(zip_path: Path, out_dir: Path, half_m: float = RTC_HALF_M) -> l
 
     import rasterio
     from pyproj import Transformer
-    from rasterio.windows import Window, from_bounds
+    import numpy as np
+    from rasterio.windows import from_bounds
 
     from baric.coherence import FIRMS_LAT, FIRMS_LON
 
@@ -191,15 +192,22 @@ def clip_rtc_zip(zip_path: Path, out_dir: Path, half_m: float = RTC_HALF_M) -> l
         with rasterio.open(f"/vsizip/{zip_path.resolve()}/{n}") as src:
             x, y = Transformer.from_crs("EPSG:4326", src.crs, always_xy=True).transform(FIRMS_LON, FIRMS_LAT)
             win = from_bounds(x - half_m, y - half_m, x + half_m, y + half_m, src.transform)
-            win = win.round_offsets().round_lengths().intersection(Window(0, 0, src.width, src.height))
+            # Fixed-size window, padded with NoData past the scene edge, so every clip of a
+            # track shares one grid. SR: Prozor iste veličine, dopunjen NoData vrednošću van
+            # ivice scene, da bi svi isečci jedne putanje imali istu mrežu.
+            win = win.round_offsets().round_lengths()
+            nodata = src.nodata if src.nodata is not None else float("nan")
+            data = src.read(window=win, boundless=True, fill_value=nodata)
+            if not np.isfinite(data).any() or (src.nodata is not None and (data == src.nodata).all()):
+                raise ValueError(f"{zip_path.name}: site is outside the scene / lokacija je van scene")
             profile = {
                 "driver": "GTiff", "count": src.count, "dtype": src.dtypes[0], "crs": src.crs,
-                "nodata": src.nodata, "width": win.width, "height": win.height,
+                "nodata": nodata, "width": win.width, "height": win.height,
                 "transform": src.window_transform(win),
                 "compress": "deflate", "tiled": True, "blockxsize": 256, "blockysize": 256,
             }
             with rasterio.open(tmp, "w", **profile) as dst:
-                dst.write(src.read(window=win))
+                dst.write(data)
         done.append(tmp)
     # VV is renamed last: _rtc_done() treats an existing VV as a finished clip.
     # SR: VV se preimenuje poslednji: _rtc_done() postojeći VV smatra gotovim isečkom.
@@ -293,7 +301,10 @@ def download_rtc(prefix: str = f"{PROJECT}-rtc", out: Path = Path("data/hyp3")) 
     for j in sorted((j for j in jobs if j.succeeded() and not j.expired()), key=lambda j: j.request_time):
         newest[j.name] = j
     files = [f for j in newest.values() for f in (j.files or [])]
-    todo = [f for f in files if not _rtc_done(rtc_dir, f["filename"])]
+    kept = [f["filename"] for f in files if (out / f["filename"]).exists()]
+    for name in kept:  # its clip just failed above; do not fetch it again / isecanje nije uspelo
+        print(f"{name}: zip kept after a failed clip, not downloaded again / zip zadržan, ne preuzima se ponovo")
+    todo = [f for f in files if not _rtc_done(rtc_dir, f["filename"]) and f["filename"] not in kept]
     print(f"{len(jobs)} jobs, {len(newest)} products, {len(todo)} to fetch / za preuzimanje")
     for f in todo:
         zip_path = out / f["filename"]
