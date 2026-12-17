@@ -128,6 +128,9 @@ def main(argv: list[str] | None = None) -> None:
         hits = [f for f in files if stamp in f and f.endswith(f"_{pol}.tif")]
         if not hits:
             sys.exit(f"Missing {pol} for {stamp} in {rtc_dir} / Nedostaje {pol} za {stamp}")
+        if len(hits) > 1:  # clips from more than one job / isečci iz više poslova
+            sys.exit(f"More than one product for {stamp} {pol}; keep one / Više proizvoda za "
+                     f"{stamp} {pol}; zadrži jedan: " + ", ".join(Path(h).name for h in hits))
         return hits[0]
 
     rows = []
@@ -137,8 +140,14 @@ def main(argv: list[str] | None = None) -> None:
         for pol in POLS:
             pre_f, post_f = find(pre_t, pol), find(post_t, pol)
             with rasterio.open(pre_f) as a, rasterio.open(post_f) as b:
-                if a.crs != b.crs or a.transform != b.transform:
-                    sys.exit(f"{track} {pol}: pre and post grids differ / mreže pre i posle se razlikuju")
+                # Windows are read by map coordinates, so only CRS and pixel size must match.
+                # SR: Prozori se čitaju po koordinatama, pa moraju da se slažu samo CRS i veličina piksela.
+                # ... and the origins must differ by whole pixels, or pixels would not line up.
+                # SR: ... a ishodišta moraju da se razlikuju za cele piksele, inače se pikseli ne poklapaju.
+                shift = ((b.transform.c - a.transform.c) / a.res[0], (b.transform.f - a.transform.f) / a.res[1])
+                if a.crs != b.crs or a.res != b.res or any(abs(v - round(v)) > 1e-6 for v in shift):
+                    sys.exit(f"{track} {pol}: pre and post grids do not line up / "
+                             "mreže pre i posle se ne poklapaju")
                 crs = a.crs
             x, y = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(FIRMS_LON, FIRMS_LAT)
             pre = read_window(pre_f, x, y, HALF_M)
