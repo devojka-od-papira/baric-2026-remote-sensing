@@ -1,0 +1,13 @@
+reference,zone,to_m,kind,area_km2,buildings,buildings_tagged_residential,building_footprint_ha,facilities_school,facilities_kindergarten,facilities_healthcare,facilities_place_of_worship,facilities_post_public_service,population_hrsl,population_60plus_hrsl,population_under5_hrsl,elev_min_m,elev_mean_m,elev_max_m
+site boundary (OSM),0-500 m,500,ring,3.177,1045,3,8.763,1,0,0,1,2,1720.0,380.0,80.0,68.0,77.984,151.009
+site boundary (OSM),0-500 m total,500,cumulative,3.177,1045,3,8.763,1,0,0,1,2,1720.0,380.0,80.0,68.0,77.984,151.009
+site boundary (OSM),500-1000 m,1000,ring,4.697,1782,16,15.527,0,1,0,1,0,2940.0,650.0,140.0,63.406,89.735,168.871
+site boundary (OSM),0-1000 m total,1000,cumulative,7.874,2827,19,24.29,1,1,0,2,2,4650.0,1040.0,220.0,63.406,84.985,168.871
+site boundary (OSM),1000-2000 m,2000,ring,14.091,2116,20,18.175,0,0,0,2,0,3790.0,860.0,180.0,61.822,102.01,212.405
+site boundary (OSM),0-2000 m total,2000,cumulative,21.965,4943,39,42.464,1,1,0,4,2,8450.0,1900.0,400.0,61.822,95.918,212.405
+fire location (FIRMS),0-500 m,500,ring,0.785,602,0,6.509,0,0,0,1,1,1000.0,220.0,50.0,68.0,93.119,151.009
+fire location (FIRMS),0-500 m total,500,cumulative,0.785,602,0,6.509,0,0,0,1,1,1000.0,220.0,50.0,68.0,93.119,151.009
+fire location (FIRMS),500-1000 m,1000,ring,2.356,1448,3,14.107,1,0,0,0,1,2310.0,510.0,110.0,68.0,96.384,169.695
+fire location (FIRMS),0-1000 m total,1000,cumulative,3.141,2050,3,20.616,1,0,0,1,2,3310.0,740.0,150.0,68.0,95.567,169.695
+fire location (FIRMS),1000-2000 m,2000,ring,9.424,2456,22,25.341,0,1,0,1,0,4660.0,1040.0,220.0,61.822,107.817,212.405
+fire location (FIRMS),0-2000 m total,2000,cumulative,12.565,4506,25,45.957,1,1,0,2,2,7970.0,1780.0,370.0,61.822,104.753,212.405
