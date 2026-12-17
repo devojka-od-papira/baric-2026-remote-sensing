@@ -45,13 +45,21 @@ pip install -e ".[eo]"          # dodatak [eo] je potreban za obradu EUMETSAT, S
 
 Bez instalacije paketa, ispred komandi dodati `PYTHONPATH=src`.
 
-Pristupni podaci se nikad ne čuvaju u repozitorijumu. EUMETSAT ključevi se čitaju
-iz okruženja ili iz lokalnog fajla `.env` koji je u `.gitignore`:
+Pristupni podaci se nikad ne čuvaju u repozitorijumu. Pristup EUMETSAT Data
+Store-u koristi prijavu EUMETSAT nalogom (API v2, OAuth2, eumdac >= 4.0). Prijava
+se radi jednom; eumdac čuva token koji se sam obnavlja u `~/.eumdac/tokens`:
 
+```bash
+eumdac auth --interactive     # traži korisničko ime i lozinku EUMETSAT naloga
+python -m baric.meteosat diagnose   # treba da prikaže "login: oauth2-token"
 ```
-EUMETSAT_CONSUMER_KEY=...
-EUMETSAT_CONSUMER_SECRET=...
-```
+
+Za neinteraktivni rad, `EUMDAC_USER` i `EUMDAC_PW` mogu da se postave u okruženju
+ili u lokalnom fajlu `.env` koji je u `.gitignore` (videti `.env.example`). Stari
+ključ i tajna (`EUMETSAT_CONSUMER_KEY`, `EUMETSAT_CONSUMER_SECRET`, API v1)
+koriste se samo ako ništa od navedenog ne postoji; EUMETSAT ih je zamenio
+prijavom nalogom, i preuzimanje sa njima može biti odbijeno (HTTP 403) iako su
+licence za podatke aktivne.
 
 NASA Earthdata token za ASF HyP3 se unosi interaktivno pri pokretanju.
 

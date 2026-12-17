@@ -6,11 +6,15 @@ For every scan the brightness temperature (BT) is extracted at Barič and in the
 surrounding ring, giving a time series and an animated subset.
 MTG LI (Lightning Imager) flashes are extracted within LI_RADIUS_KM of Barič.
 
-Access: EUMETSAT Data Store. Credentials are read from the environment or from
-a local .env file (git-ignored, never committed):
+Access: EUMETSAT Data Store, API v2 with the EUMETSAT login (OAuth2, eumdac >= 4.0).
+Log in once; eumdac stores a refreshable token in ~/.eumdac/tokens and no password
+is kept in the repository or in .env:
 
-    EUMETSAT_CONSUMER_KEY=...
-    EUMETSAT_CONSUMER_SECRET=...
+    eumdac auth --interactive                     # asks for the EUMETSAT username and password
+
+Alternatively set EUMDAC_USER and EUMDAC_PW in the environment or in a local,
+git-ignored .env file. The legacy consumer key and secret (EUMETSAT_CONSUMER_KEY,
+EUMETSAT_CONSUMER_SECRET, API v1) are used only as a last resort.
 
     pip install -e ".[eo]"
     python -m baric.meteosat collections          # check access and collection IDs
@@ -26,9 +30,13 @@ SR: Noć događaja iz geostacionarne orbite (EUMETSAT). SEVIRI (Meteosat, 15 min
 zračenje požara, a 10,8 µm služi kao pozadina. Za svaki snimak izdvaja se
 temperatura sjaja (BT) na Bariču i u okolnom prstenu, iz čega nastaju vremenska
 serija i animirani isečak. Bljeskovi MTG LI (Lightning Imager) izdvajaju se u
-krugu LI_RADIUS_KM oko Bariča. Pristup je preko EUMETSAT Data Store-a; ključevi
-se čitaju iz okruženja ili iz lokalnog fajla .env, koji je u .gitignore i nikad
-se ne objavljuje. Komande su iste kao gore.
+krugu LI_RADIUS_KM oko Bariča. Pristup je preko EUMETSAT Data Store-a (API v2, prijava
+EUMETSAT nalogom, OAuth2, eumdac >= 4.0). Prijava se radi jednom komandom
+`eumdac auth --interactive`, koja čuva token u ~/.eumdac/tokens; lozinka se ne
+čuva ni u repozitorijumu ni u .env. Druga mogućnost su promenljive EUMDAC_USER i
+EUMDAC_PW u okruženju ili u lokalnom fajlu .env (u .gitignore). Stari ključ i
+tajna (EUMETSAT_CONSUMER_KEY, EUMETSAT_CONSUMER_SECRET, API v1) koriste se samo
+ako ništa od navedenog ne postoji. Komande su iste kao gore.
 """
 
 import math
@@ -59,30 +67,69 @@ LI_RADIUS_KM = 100  # LI search radius around Barič / radijus pretrage LI oko B
 BBOX = (19.0, 43.6, 21.5, 45.7)  # lon/lat subset for figures / isečak za slike
 
 
-def credentials() -> tuple[str, str]:
-    """EUMETSAT API key and secret from the environment or a local .env file.
+def load_env(path: Path = Path(".env")) -> None:
+    """Load KEY=value lines from a local .env file; the environment takes precedence.
 
-    Values already set in the environment take precedence over .env.
-
-    SR: EUMETSAT API ključ i tajna iz okruženja ili iz lokalnog fajla .env.
-    Vrednosti koje su već postavljene u okruženju imaju prednost nad .env.
+    SR: Učitava redove KEY=value iz lokalnog fajla .env; okruženje ima prednost.
     """
-    env = Path(".env")
-    if env.exists():
-        for line in env.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-    try:
-        return os.environ["EUMETSAT_CONSUMER_KEY"], os.environ["EUMETSAT_CONSUMER_SECRET"]
-    except KeyError:
-        raise SystemExit("EUMETSAT_CONSUMER_KEY / EUMETSAT_CONSUMER_SECRET not found in .env or environment.")
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def auth_mode() -> str:
+    """Which login will be used: "oauth2-env", "oauth2-token", "legacy-key" or "none".
+
+    Order: EUMDAC_USER/EUMDAC_PW, then the token saved by `eumdac auth`, then the
+    legacy consumer key and secret.
+
+    SR: Koja prijava će biti korišćena. Redosled: EUMDAC_USER/EUMDAC_PW, pa token
+    sačuvan komandom `eumdac auth`, pa stari ključ i tajna.
+    """
+    from eumdac.config import config
+    load_env()
+    if os.environ.get("EUMDAC_USER") and os.environ.get("EUMDAC_PW"):
+        return "oauth2-env"
+    if (config.eumdac_home / "tokens").exists():
+        return "oauth2-token"
+    if os.environ.get("EUMETSAT_CONSUMER_KEY") and os.environ.get("EUMETSAT_CONSUMER_SECRET"):
+        return "legacy-key"
+    return "none"
+
+
+NO_LOGIN_HELP = """
+No EUMETSAT login found. Run once:
+    eumdac auth --interactive
+and enter your EUMETSAT username and password (or set EUMDAC_USER and EUMDAC_PW).
+
+Nije pronađena EUMETSAT prijava. Pokrenite jednom:
+    eumdac auth --interactive
+i unesite korisničko ime i lozinku EUMETSAT naloga (ili postavite EUMDAC_USER i EUMDAC_PW)."""
 
 
 def datastore():
-    """Authenticated eumdac DataStore client. / Prijavljen eumdac DataStore klijent."""
+    """Authenticated eumdac DataStore client (API v2 OAuth2, or legacy v1 key as fallback).
+
+    SR: Prijavljen eumdac DataStore klijent (API v2 OAuth2, ili stari v1 ključ kao rezerva).
+    """
     import eumdac
-    return eumdac.DataStore(eumdac.AccessToken(credentials()))
+    from eumdac.auth import Creds
+    from eumdac.token import OAuth2Token
+    mode = auth_mode()
+    if mode == "oauth2-env":
+        creds = Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
+        return eumdac.DataStore(OAuth2Token().set_credentials(creds))
+    if mode == "oauth2-token":
+        return eumdac.DataStore(OAuth2Token())
+    if mode == "legacy-key":
+        print("warning: using the legacy EUMETSAT consumer key (API v1); run 'eumdac auth --interactive'.",
+              file=sys.stderr)
+        key = (os.environ["EUMETSAT_CONSUMER_KEY"], os.environ["EUMETSAT_CONSUMER_SECRET"])
+        return eumdac.DataStore(eumdac.AccessToken(key))
+    raise SystemExit(NO_LOGIN_HELP)
 
 
 def list_collections() -> None:
@@ -107,9 +154,9 @@ def diagnose() -> None:
     import requests
     ds = datastore()
     print("eumdac", eumdac.__version__)
+    print("login:", auth_mode())
     print("download base URL:", ds.urls.get("datastore", "download"))
     print("EUMDAC_* variables:", sorted(k for k in os.environ if k.startswith("EUMDAC")) or "none")
-    print("~/.eumdac exists:", (Path.home() / ".eumdac").exists())
     tests = dict(COLLECTIONS, li="EO:EUM:DAT:0691", rss="EO:EUM:DAT:MSG:MSG15-RSS")
     for name, cid in tests.items():
         try:
@@ -149,15 +196,19 @@ def _forbidden(exc: Exception) -> bool:
 
 
 FORBIDDEN_HELP = """
-EUMETSAT refuses the download (HTTP 403) although search works. The account most
-likely has no active licence for this data yet. Open https://user.eumetsat.int,
-accept the Data Licence / Terms and Conditions in your profile, wait a few minutes
-and run again. The API keys themselves are valid and do not need to change.
+EUMETSAT refuses the download (HTTP 403) although search works. Check, in order:
+1. The login: `python -m baric.meteosat diagnose` must show "login: oauth2-...".
+   The legacy consumer key (API v1) can be refused even with valid licences;
+   run `eumdac auth --interactive` to switch to the EUMETSAT login.
+2. The licences: at https://user.eumetsat.int accept the data licences in your
+   profile, wait a few minutes and run again.
 
-EUMETSAT odbija preuzimanje (HTTP 403), iako pretraga radi. Nalog verovatno još
-nema aktivnu licencu za ove podatke. Na https://user.eumetsat.int prihvatite
-Data Licence / Terms and Conditions u profilu, sačekajte nekoliko minuta i
-pokrenite ponovo. API ključevi su ispravni i ne treba ih menjati."""
+EUMETSAT odbija preuzimanje (HTTP 403), iako pretraga radi. Proverite redom:
+1. Prijavu: `python -m baric.meteosat diagnose` mora da prikaže "login: oauth2-...".
+   Stari ključ (API v1) može biti odbijen i kada su licence aktivne; pokrenite
+   `eumdac auth --interactive` da pređete na prijavu EUMETSAT nalogom.
+2. Licence: na https://user.eumetsat.int prihvatite licence za podatke u
+   profilu, sačekajte nekoliko minuta i pokrenite ponovo."""
 
 
 def download(kind: str) -> None:

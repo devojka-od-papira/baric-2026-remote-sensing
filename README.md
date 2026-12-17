@@ -45,13 +45,21 @@ pip install -e ".[eo]"          # the [eo] extra is needed for EUMETSAT, Sentine
 
 Without installing the package, prefix commands with `PYTHONPATH=src`.
 
-Credentials are never stored in the repository. EUMETSAT keys are read from the
-environment or from a local, git-ignored `.env` file:
+Credentials are never stored in the repository. EUMETSAT Data Store access uses
+the EUMETSAT account login (API v2, OAuth2, eumdac >= 4.0). Log in once; eumdac
+saves a refreshable token in `~/.eumdac/tokens`:
 
+```bash
+eumdac auth --interactive     # prompts for the EUMETSAT username and password
+python -m baric.meteosat diagnose   # should report "login: oauth2-token"
 ```
-EUMETSAT_CONSUMER_KEY=...
-EUMETSAT_CONSUMER_SECRET=...
-```
+
+For non-interactive use, `EUMDAC_USER` and `EUMDAC_PW` can be set in the
+environment or in a local, git-ignored `.env` file (see `.env.example`). The legacy
+consumer key and secret (`EUMETSAT_CONSUMER_KEY`, `EUMETSAT_CONSUMER_SECRET`,
+API v1) are used only when neither is available; EUMETSAT has replaced them with
+the account login, and downloads with them can be refused (HTTP 403) even with
+active data licences.
 
 The NASA Earthdata token for ASF HyP3 is requested interactively at runtime.
 

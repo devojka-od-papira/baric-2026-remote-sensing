@@ -14,7 +14,7 @@ dependencies = ["orbit-explorer", "numpy", "pandas", "matplotlib", "sgp4>=2.27"]
 
 [project.optional-dependencies]
 eo = [
-    "satpy[seviri_l1b_native,fci_l1c_nc]", "eumdac", "requests", "rasterio", "pyresample", "pyproj",
+    "satpy[seviri_l1b_native,fci_l1c_nc]", "eumdac>=4.0", "requests", "rasterio", "pyresample", "pyproj",
     "xarray", "h5netcdf", "h5py", "hyp3_sdk", "asf_search",
 ]
 
