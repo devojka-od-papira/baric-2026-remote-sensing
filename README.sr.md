@@ -54,6 +54,12 @@ eumdac auth --interactive     # traži korisničko ime i lozinku EUMETSAT naloga
 python -m baric.meteosat diagnose   # treba da prikaže "login: oauth2-token"
 ```
 
+Nalozi koji se prijavljuju preko Google-a nemaju EUMETSAT lozinku; umesto
+`eumdac auth` koristite `python -m baric.meteosat login-browser`. Komanda otvara
+EUMETSAT prijavu u pregledaču i traži da krajnju adresu
+(`https://api.eumetsat.int/cli#...`) nalepite u terminal. Ta adresa sadrži
+jednokratni kod: nalepite je samo u terminal i ne delite je.
+
 Za neinteraktivni rad, `EUMDAC_USER` i `EUMDAC_PW` mogu da se postave u okruženju
 ili u lokalnom fajlu `.env` koji je u `.gitignore` (videti `.env.example`). Stari
 ključ i tajna (`EUMETSAT_CONSUMER_KEY`, `EUMETSAT_CONSUMER_SECRET`, API v1)

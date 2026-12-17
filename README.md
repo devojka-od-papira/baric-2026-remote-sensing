@@ -54,6 +54,12 @@ eumdac auth --interactive     # prompts for the EUMETSAT username and password
 python -m baric.meteosat diagnose   # should report "login: oauth2-token"
 ```
 
+Accounts that sign in with Google have no EUMETSAT password; use
+`python -m baric.meteosat login-browser` instead of `eumdac auth`. It opens the
+EUMETSAT sign-in in the browser and asks you to paste the final address
+(`https://api.eumetsat.int/cli#...`) back into the terminal. That address holds a
+one-time code: paste it only into the terminal, never share it.
+
 For non-interactive use, `EUMDAC_USER` and `EUMDAC_PW` can be set in the
 environment or in a local, git-ignored `.env` file (see `.env.example`). The legacy
 consumer key and secret (`EUMETSAT_CONSUMER_KEY`, `EUMETSAT_CONSUMER_SECRET`,

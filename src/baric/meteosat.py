@@ -11,6 +11,7 @@ Log in once; eumdac stores a refreshable token in ~/.eumdac/tokens and no passwo
 is kept in the repository or in .env:
 
     eumdac auth --interactive                     # asks for the EUMETSAT username and password
+    python -m baric.meteosat login-browser        # same, for accounts that sign in with Google
 
 Alternatively set EUMDAC_USER and EUMDAC_PW in the environment or in a local,
 git-ignored .env file. The legacy consumer key and secret (EUMETSAT_CONSUMER_KEY,
@@ -33,7 +34,8 @@ serija i animirani isečak. Bljeskovi MTG LI (Lightning Imager) izdvajaju se u
 krugu LI_RADIUS_KM oko Bariča. Pristup je preko EUMETSAT Data Store-a (API v2, prijava
 EUMETSAT nalogom, OAuth2, eumdac >= 4.0). Prijava se radi jednom komandom
 `eumdac auth --interactive`, koja čuva token u ~/.eumdac/tokens; lozinka se ne
-čuva ni u repozitorijumu ni u .env. Druga mogućnost su promenljive EUMDAC_USER i
+čuva ni u repozitorijumu ni u .env. Nalozi koji se prijavljuju preko Google-a
+koriste `python -m baric.meteosat login-browser`. Druga mogućnost su promenljive EUMDAC_USER i
 EUMDAC_PW u okruženju ili u lokalnom fajlu .env (u .gitignore). Stari ključ i
 tajna (EUMETSAT_CONSUMER_KEY, EUMETSAT_CONSUMER_SECRET, API v1) koriste se samo
 ako ništa od navedenog ne postoji. Komande su iste kao gore.
@@ -114,10 +116,12 @@ NO_LOGIN_HELP = """
 No usable EUMETSAT login. Run once:
     eumdac auth --interactive
 and enter your EUMETSAT username and password (or set EUMDAC_USER and EUMDAC_PW).
+Accounts that sign in with Google: python -m baric.meteosat login-browser
 
 Nema ispravne EUMETSAT prijave. Pokrenite jednom:
     eumdac auth --interactive
-i unesite korisničko ime i lozinku EUMETSAT naloga (ili postavite EUMDAC_USER i EUMDAC_PW)."""
+i unesite korisničko ime i lozinku EUMETSAT naloga (ili postavite EUMDAC_USER i EUMDAC_PW).
+Nalozi sa prijavom preko Google-a: python -m baric.meteosat login-browser"""
 
 
 def datastore():
@@ -155,6 +159,51 @@ def legacy_key() -> tuple[str, str] | None:
     """Legacy consumer key and secret, if both are set. / Stari ključ i tajna, ako su oba postavljena."""
     key, secret = os.environ.get("EUMETSAT_CONSUMER_KEY"), os.environ.get("EUMETSAT_CONSUMER_SECRET")
     return (key, secret) if key and secret else None
+
+
+def login_browser() -> None:
+    """Log in through the web browser (e.g. Google sign-in) and save the eumdac token.
+
+    For accounts without a EUMETSAT password. Runs the same OAuth2 PKCE flow as
+    `eumdac auth`, but the user signs in in the browser and pastes the final
+    address back into this terminal. Nothing is sent anywhere except EUMETSAT.
+
+    SR: Prijava kroz pregledač (npr. preko Google-a) i čuvanje eumdac tokena. Za
+    naloge bez EUMETSAT lozinke. Isti OAuth2 PKCE postupak kao `eumdac auth`, ali se
+    korisnik prijavljuje u pregledaču i krajnju adresu nalepi u ovaj terminal.
+    """
+    import webbrowser
+    from datetime import timedelta
+    from urllib.parse import parse_qs, urlparse
+    import requests
+    from eumdac.auth import AuthTokens, build_auth_url
+    from eumdac.token import URLs
+    urls = URLs()
+    redirect = urls.get("oauthtoken", "redirect_uri")
+    auth_url, state, verifier = build_auth_url(redirect, urls.get("oauthtoken", "cas_authorize_uri"))
+    print("1. Sign in in the browser window (e.g. 'Sign in with Google').")
+    print("   Prijavite se u pregledaču (npr. 'Sign in with Google').")
+    print("   If no window opens, open this address / Ako se prozor ne otvori, otvorite adresu:\n  ", auth_url)
+    webbrowser.open(auth_url)
+    print(f"2. The browser ends on {redirect}#... (the page itself may be empty or show an error).")
+    print(f"   Pregledač završava na {redirect}#... (stranica može biti prazna ili sa greškom).")
+    print("   Copy that whole address from the address bar and paste it here (do not share it).")
+    print("   Kopirajte celu adresu iz trake za adresu i nalepite je ovde (ne delite je).")
+    fragment = parse_qs(urlparse(input("> ").strip()).fragment)
+    if fragment.get("state", [None])[0] != state or "code" not in fragment:
+        raise SystemExit("Address not recognised (missing code or wrong state); run login-browser again.\n"
+                         "Adresa nije prepoznata; pokrenite login-browser ponovo.")
+    r = requests.post(urls.get("oauthtoken", "cas_token_uri"), timeout=30, data={
+        "grant_type": "authorization_code", "client_id": "api-public-auth-code",
+        "redirect_uri": redirect, "code": fragment["code"][0], "code_verifier": verifier})
+    if not r.ok:
+        raise SystemExit(f"Token request failed (HTTP {r.status_code}): {r.text[:300]}")
+    t = r.json()
+    AuthTokens(access_token=t["access_token"], refresh_token=t["refresh_token"],
+               token_type=t["token_type"], scope=t["scope"],
+               expires=datetime.now(timezone.utc) + timedelta(seconds=int(t["expires_in"]))).to_file(token_file())
+    print("Saved / Sačuvano:", token_file())
+    print("Next / Sledeće: python -m baric.meteosat diagnose")
 
 
 def list_collections() -> None:
@@ -224,14 +273,16 @@ FORBIDDEN_HELP = """
 EUMETSAT refuses the download (HTTP 403) although search works. Check, in order:
 1. The login: `python -m baric.meteosat diagnose` must show "login: oauth2-...".
    The legacy consumer key (API v1) can be refused even with valid licences;
-   run `eumdac auth --interactive` to switch to the EUMETSAT login.
+   run `eumdac auth --interactive` (or `python -m baric.meteosat login-browser`
+   for Google sign-in) to switch to the EUMETSAT login.
 2. The licences: at https://user.eumetsat.int accept the data licences in your
    profile, wait a few minutes and run again.
 
 EUMETSAT odbija preuzimanje (HTTP 403), iako pretraga radi. Proverite redom:
 1. Prijavu: `python -m baric.meteosat diagnose` mora da prikaže "login: oauth2-...".
    Stari ključ (API v1) može biti odbijen i kada su licence aktivne; pokrenite
-   `eumdac auth --interactive` da pređete na prijavu EUMETSAT nalogom.
+   `eumdac auth --interactive` (ili `python -m baric.meteosat login-browser` za
+   prijavu preko Google-a) da pređete na prijavu EUMETSAT nalogom.
 2. Licence: na https://user.eumetsat.int prihvatite licence za podatke u
    profilu, sačekajte nekoliko minuta i pokrenite ponovo."""
 
@@ -454,5 +505,6 @@ if __name__ == "__main__":
     cmd = sys.argv[1]
     kind = sys.argv[2] if len(sys.argv) > 2 else "seviri"
     {"collections": lambda: list_collections(), "diagnose": lambda: diagnose(),
+     "login-browser": lambda: login_browser(),
      "download": lambda: download(kind),
      "analyze": lambda: analyze(kind)}[cmd]()
