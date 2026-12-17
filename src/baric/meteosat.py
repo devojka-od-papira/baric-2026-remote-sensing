@@ -77,7 +77,18 @@ def load_env(path: Path = Path(".env")) -> None:
     for line in path.read_text().splitlines():
         if "=" in line and not line.lstrip().startswith("#"):
             k, v = line.split("=", 1)
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+            v = v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                v = v[1:-1]  # one pair of surrounding quotes / jedan par navodnika
+            os.environ.setdefault(k.strip(), v)
+
+
+def token_file() -> Path:
+    """Token file written by `eumdac auth`, without creating its folder.
+
+    SR: Fajl sa tokenom koji upisuje `eumdac auth`, bez pravljenja foldera.
+    """
+    return Path(os.environ.get("EUMDAC_HOME", Path.home() / ".eumdac")) / "tokens"
 
 
 def auth_mode() -> str:
@@ -89,23 +100,22 @@ def auth_mode() -> str:
     SR: Koja prijava će biti korišćena. Redosled: EUMDAC_USER/EUMDAC_PW, pa token
     sačuvan komandom `eumdac auth`, pa stari ključ i tajna.
     """
-    from eumdac.config import config
     load_env()
     if os.environ.get("EUMDAC_USER") and os.environ.get("EUMDAC_PW"):
         return "oauth2-env"
-    if (config.eumdac_home / "tokens").exists():
+    if token_file().exists():
         return "oauth2-token"
-    if os.environ.get("EUMETSAT_CONSUMER_KEY") and os.environ.get("EUMETSAT_CONSUMER_SECRET"):
+    if legacy_key():
         return "legacy-key"
     return "none"
 
 
 NO_LOGIN_HELP = """
-No EUMETSAT login found. Run once:
+No usable EUMETSAT login. Run once:
     eumdac auth --interactive
 and enter your EUMETSAT username and password (or set EUMDAC_USER and EUMDAC_PW).
 
-Nije pronađena EUMETSAT prijava. Pokrenite jednom:
+Nema ispravne EUMETSAT prijave. Pokrenite jednom:
     eumdac auth --interactive
 i unesite korisničko ime i lozinku EUMETSAT naloga (ili postavite EUMDAC_USER i EUMDAC_PW)."""
 
@@ -116,20 +126,35 @@ def datastore():
     SR: Prijavljen eumdac DataStore klijent (API v2 OAuth2, ili stari v1 ključ kao rezerva).
     """
     import eumdac
-    from eumdac.auth import Creds
+    from eumdac.auth import AuthError, Creds
     from eumdac.token import OAuth2Token
     mode = auth_mode()
-    if mode == "oauth2-env":
-        creds = Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
-        return eumdac.DataStore(OAuth2Token().set_credentials(creds))
-    if mode == "oauth2-token":
-        return eumdac.DataStore(OAuth2Token())
-    if mode == "legacy-key":
+    if mode in ("oauth2-env", "oauth2-token"):
+        token = OAuth2Token()
+        try:
+            if mode == "oauth2-env":
+                token.set_credentials(Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"]))
+                # Log in with these credentials even if another account's token is cached.
+                # SR: Prijava ovim podacima čak i ako je sačuvan token drugog naloga.
+                token.manager.update_token(force_recreate=True)
+            else:
+                token.manager.update_token()
+            return eumdac.DataStore(token)
+        except AuthError as exc:
+            if mode == "oauth2-env" or not legacy_key():
+                raise SystemExit(f"EUMETSAT login failed: {exc}\n{NO_LOGIN_HELP}")
+            print(f"warning: saved EUMETSAT token not usable ({exc}).", file=sys.stderr)
+    if legacy_key():
         print("warning: using the legacy EUMETSAT consumer key (API v1); run 'eumdac auth --interactive'.",
               file=sys.stderr)
-        key = (os.environ["EUMETSAT_CONSUMER_KEY"], os.environ["EUMETSAT_CONSUMER_SECRET"])
-        return eumdac.DataStore(eumdac.AccessToken(key))
+        return eumdac.DataStore(eumdac.AccessToken(legacy_key()))
     raise SystemExit(NO_LOGIN_HELP)
+
+
+def legacy_key() -> tuple[str, str] | None:
+    """Legacy consumer key and secret, if both are set. / Stari ključ i tajna, ako su oba postavljena."""
+    key, secret = os.environ.get("EUMETSAT_CONSUMER_KEY"), os.environ.get("EUMETSAT_CONSUMER_SECRET")
+    return (key, secret) if key and secret else None
 
 
 def list_collections() -> None:
