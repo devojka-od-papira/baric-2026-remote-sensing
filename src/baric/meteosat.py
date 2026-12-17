@@ -313,20 +313,28 @@ def download(kind: str) -> None:
         raise
 
 
-def _save(stream, target: Path) -> None:
+def _save(stream, target: Path, check=None) -> bool:
     """Write a download to <target>.part and rename it only when complete.
 
     An interrupted or refused download therefore never leaves a broken file
-    under the final name.
+    under the final name. If `check` is given and fails, the file is dropped
+    and False is returned.
 
     SR: Upisuje preuzimanje u <target>.part i preimenuje ga tek kada je završeno,
     pa prekinuto ili odbijeno preuzimanje ne ostavlja oštećen fajl pod konačnim imenom.
+    Ako je zadat `check` i provera ne prođe, fajl se odbacuje i vraća se False.
     """
     part = target.with_name(target.name + ".part")
     with stream as src, open(part, "wb") as dst:
         while block := src.read(1 << 20):
             dst.write(block)
+    if check is not None and not check(part):
+        part.unlink()
+        print(f"   invalid download skipped, run again later / neispravno preuzimanje preskočeno: {target.name[:60]}",
+              file=sys.stderr)
+        return False
     part.replace(target)
+    return True
 
 
 def _download(kind: str) -> None:
@@ -348,9 +356,8 @@ def _download(kind: str) -> None:
                 continue
             if target.exists():
                 print("   re-downloading damaged file / ponovo preuzimam oštećen fajl:", target.name[:60])
-            _save(prod.open(), target)
-            if not zipfile.is_zipfile(target):
-                raise SystemExit(f"{target} is not a valid zip archive / nije ispravna zip arhiva.")
+            if not _save(prod.open(), target, check=zipfile.is_zipfile):
+                continue
             print("  ", prod.sensing_start.strftime("%H:%M"), target.name[:60], flush=True)
         else:
             # FCI: the full disk has 40 segments; keep only those around Barič plus the TRAIL file.
