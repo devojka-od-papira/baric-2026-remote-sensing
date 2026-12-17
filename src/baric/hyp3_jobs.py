@@ -249,8 +249,14 @@ def download_rtc(prefix: str = f"{PROJECT}-rtc", out: Path = Path("data/hyp3")) 
     """
     import shutil
 
-    import hyp3_sdk
-    from hyp3_sdk.util import download_file
+    try:  # fail before touching any file / prekid pre nego što se dira ijedan fajl
+        import pyproj  # noqa: F401
+        import rasterio  # noqa: F401
+        import hyp3_sdk
+        from hyp3_sdk.util import download_file
+    except ImportError as e:
+        sys.exit(f"Missing package / Nedostaje paket: {e.name}. "
+                 f'Install / Instaliraj: pip install -e ".[eo]"  (or / ili: pip install rasterio pyproj hyp3_sdk)')
 
     rtc_dir = out / "rtc"
     out.mkdir(parents=True, exist_ok=True)
