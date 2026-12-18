@@ -154,7 +154,8 @@ def match_passes(passes: pd.DataFrame, records: pd.DataFrame,
                "snapshots": ";".join(snapshots)}
         if not periods:
             row["coverage"] = "no_data_for_satellite"
-        # The whole ±window must lie inside one snapshot's period. / Ceo ±prozor mora biti unutar perioda jednog snimka.
+        # The whole ±window must lie inside one snapshot's period.
+        # SR: Ceo ±prozor mora biti unutar perioda jednog snimka.
         elif not any(a <= r.t - win and r.t + win <= b for a, b in periods):
             row["coverage"] = "not_in_archive"
         else:
