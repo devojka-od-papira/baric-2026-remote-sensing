@@ -227,7 +227,7 @@
    "lane": "MTG LI",
    "kind": "detection",
    "instrument": "Meteosat-12 LI",
-   "value": "5328",
+   "value": 5328.0,
    "unit": "mW/m²/sr"
   },
   {
@@ -236,7 +236,7 @@
    "lane": "MTG LI",
    "kind": "detection",
    "instrument": "Meteosat-12 LI",
-   "value": "7",
+   "value": 7.0,
    "unit": "mW/m²/sr"
   },
   {
@@ -254,7 +254,7 @@
    "lane": "MTG LI",
    "kind": "detection",
    "instrument": "Meteosat-12 LI",
-   "value": "528",
+   "value": 528.0,
    "unit": "mW/m²/sr"
   },
   {
@@ -263,7 +263,7 @@
    "lane": "MTG LI",
    "kind": "detection",
    "instrument": "Meteosat-12 LI",
-   "value": "413",
+   "value": 413.0,
    "unit": "mW/m²/sr"
   },
   {
@@ -272,7 +272,7 @@
    "lane": "MTG LI",
    "kind": "detection",
    "instrument": "Meteosat-12 LI",
-   "value": "15",
+   "value": 15.0,
    "unit": "mW/m²/sr"
   },
   {
@@ -380,7 +380,7 @@
    "lane": "VIIRS",
    "kind": "detection",
    "instrument": "NOAA 21 (JPSS-2) VIIRS",
-   "value": "78.3",
+   "value": 78.3,
    "unit": "MW (max FRP)"
   },
   {
@@ -416,7 +416,7 @@
    "lane": "VIIRS",
    "kind": "detection",
    "instrument": "NOAA 21 (JPSS-2) VIIRS",
-   "value": "6.9",
+   "value": 6.9,
    "unit": "MW (max FRP)"
   },
   {
@@ -425,7 +425,7 @@
    "lane": "VIIRS",
    "kind": "detection",
    "instrument": "NOAA 20 (JPSS-1) VIIRS",
-   "value": "6.21",
+   "value": 6.21,
    "unit": "MW (max FRP)"
   },
   {

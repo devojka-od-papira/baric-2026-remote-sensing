@@ -122,6 +122,18 @@ def km(lat, lon, lat0=SITE_LAT, lon0=SITE_LON) -> float:
     return round(2 * 6371.0 * math.asin(math.sqrt(a)), 1)
 
 
+def finite(v) -> float | None:
+    """float, or None for empty / NaN / inf values (not valid in JSON).
+
+    SR: float, ili None za prazne / NaN / beskonačne vrednosti (nisu ispravne u JSON-u).
+    """
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
 def read_csv(path: Path) -> list[dict]:
     with open(path, newline="") as f:
         return list(csv.DictReader(f))
@@ -178,7 +190,7 @@ def geostationary(ctx: dict, name: str, repeat_min: float) -> list[dict]:
         else:
             t0, t1, src = cycle, cycle + timedelta(minutes=repeat_min), "repeat cycle (scan time unknown)"
         rows.append(row(t0, t1, name, f"{name} 3.9 µm", "acquisition",
-                        None if anom is None or anom == "" else float(anom), "K", None, src,
+                        finite(anom), "K", None, src,
                         f"cycle {hhmm} UTC; value = 3.9 µm BT at Barič minus 20-60 km ring median"))
     return rows
 
@@ -329,10 +341,10 @@ def write_json(rows: list[dict], path: Path) -> None:
         "lanes": [{"id": k, **LANES[k]} for k in lanes],
         "kinds": KIND_LABELS,
         "items": [{"start": r["start_utc"], "end": r["end_utc"], "lane": r["source"],
-                   "kind": r["kind"], "instrument": r["instrument"], "value": r["value"],
+                   "kind": r["kind"], "instrument": r["instrument"], "value": finite(r["value"]),
                    "unit": r["unit"]} for r in rows],
     }
-    path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=1, allow_nan=False) + "\n")
 
 
 def plot(rows: list[dict], path: Path) -> None:

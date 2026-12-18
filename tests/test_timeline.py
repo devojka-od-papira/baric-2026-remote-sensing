@@ -49,3 +49,13 @@ def test_outputs_written(tmp_path):
     doc = json.loads((tmp_path / "t.json").read_text())
     assert doc["lanes"][0]["sr"] == "Prijavljeno" and len(doc["items"]) == len(rows)
     assert (tmp_path / "t.csv").read_text().splitlines()[0].split(",") == tl.COLUMNS
+
+
+def test_nan_value_becomes_null_in_json(tmp_path):
+    (tmp_path / "seviri_baric.geojson").write_text(json.dumps({"features": [{"properties": {
+        "scan_time_utc": "2026-12-12T02:40:59", "scan_time_source": "file", "cycle_start_utc": "02:30",
+        "series": [["02:15", float("nan"), None], ["02:30", 75.8, 73.66]]}}]}))
+    rows = tl.seviri({"outputs": tmp_path, "docs": tmp_path})
+    assert rows[0]["value"] is None and rows[1]["start_utc"] == "2026-12-12T02:40:59Z"
+    tl.write_json(rows, tmp_path / "t.json")
+    assert "NaN" not in (tmp_path / "t.json").read_text()
