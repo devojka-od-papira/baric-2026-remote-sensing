@@ -64,3 +64,14 @@ def test_czml_segments_replace_and_style():
     seg = [p for p in out if p["id"].startswith("pass/")]
     assert [p["id"] for p in seg] == ["pass/SENTINEL-1D/2026-12-12 04:54:10"]
     assert "polylineDash" in seg[0]["polyline"]["material"]
+
+
+def test_s2_early_datatake_and_bad_catalogue_skipped(tmp_path, capsys):
+    cdse(tmp_path / "2026-12-18T1106Z" / "cdse_s2_l2a_2026-12-01_2026-12-18.json", [
+        ("S2B_MSIL2A_20261216T092730", "2026-12-16T09:27:30Z")])
+    (tmp_path / "asf_s1_slc_latest.geojson").write_text("{}")          # no dates in name
+    (tmp_path / "asf_s1_slc_2026-12-01_2026-12-18.geojson").write_text("not json")
+    t = classify(passes(("SENTINEL-2B", "2026-12-16 09:38:10", "", 101),
+                        ("SENTINEL-2B", "2026-12-16 10:10:00", "", 101)), load_catalogs(tmp_path))
+    assert list(t.acquired) == ["yes", "no"]
+    assert capsys.readouterr().err.count("WARNING: skipping catalogue") == 2

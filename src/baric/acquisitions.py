@@ -12,8 +12,10 @@ archive/catalog/ tell where it DID. Each pass in baric_passes_in_swath.csv gets:
   catalog    catalogue file that decided yes / no
 
 Matching: Sentinel-1 if the pass time lies within the scene start/stop ±S1_TOL_MIN;
-Sentinel-2 if it is within ±S2_TOL_MIN of the product time (the L2A product time
-is the datatake sensing start, a few minutes before the site is imaged).
+Sentinel-2 if the product time is between S2_BEFORE_MIN before and S2_AFTER_MIN
+after the pass (the L2A product time is the datatake sensing start, which can be
+several minutes before the site is imaged). Catalogue files that cannot be read
+are skipped with a warning.
 A catalogue covers the period from the start date in its file name to its
 retrieval time (folder or file-name time stamp, otherwise the end date at 00:00
 UTC), minus PUBLICATION_MARGIN for scenes not yet published.
@@ -31,8 +33,10 @@ katalog pokriva vreme preleta, a takve scene nema; unknown: nijedan katalog ne
 pokriva vreme preleta ili instrument ovde nije u katalogu: VIIRS snima stalno, vidi
 baric.firms_passes, a Landsat nije u katalogu), scene_id (naziv scene) i catalog
 (fajl kataloga). Uparivanje: Sentinel-1 ako je vreme preleta u intervalu scene
-±S1_TOL_MIN, Sentinel-2 ako je u ±S2_TOL_MIN od vremena proizvoda (vreme L2A
-proizvoda je početak snimanja niza, nekoliko minuta pre nego što se snimi lokacija).
+±S1_TOL_MIN, Sentinel-2 ako je vreme proizvoda između S2_BEFORE_MIN pre i
+S2_AFTER_MIN posle preleta (vreme L2A proizvoda je početak niza snimanja, može biti
+i više minuta pre nego što se snimi lokacija). Fajlovi kataloga koji ne mogu da se
+pročitaju preskaču se uz upozorenje.
 Katalog pokriva period od početnog datuma u nazivu fajla do trenutka preuzimanja
 (vremenska oznaka foldera ili fajla, inače krajnji datum u 00:00 UTC), umanjen za
 PUBLICATION_MARGIN zbog scena koje još nisu objavljene. CZML dobija po jedan kratak
@@ -49,7 +53,12 @@ from pathlib import Path
 import pandas as pd
 
 S1_TOL_MIN = 5
-S2_TOL_MIN = 10
+# Sentinel-2: the product time is the datatake start, so it precedes the pass over the
+# site; accept products from S2_BEFORE_MIN before to S2_AFTER_MIN after the pass.
+# SR: Sentinel-2: vreme proizvoda je početak niza snimanja, pa prethodi preletu iznad
+# lokacije; prihvataju se proizvodi od S2_BEFORE_MIN pre do S2_AFTER_MIN posle preleta.
+S2_BEFORE_MIN = 20
+S2_AFTER_MIN = 2
 PUBLICATION_MARGIN = timedelta(hours=24)
 SEGMENT_MIN = 2  # CZML segment: ± minutes around the pass / ± minuta oko preleta
 COLUMNS = ["acquired", "scene_id", "catalog"]
@@ -108,19 +117,26 @@ def load_catalogs(root: Path) -> list[dict]:
     """
     scenes = []
     for path in sorted(Path(root).rglob("*")):
-        if path.name.startswith("asf_s1_slc_"):
-            mission = "SENTINEL-1"
-            items = [(f["properties"]["platform"], f["properties"]["startTime"],
-                      f["properties"]["stopTime"], f["properties"]["sceneName"])
-                     for f in json.loads(path.read_text())["features"]]
-        elif path.name.startswith("cdse_s2_l2a_"):
-            mission = "SENTINEL-2"
-            items = [("Sentinel-2" + v["Name"][2], v["ContentDate"]["Start"],
-                      v["ContentDate"]["End"], v["Name"].removesuffix(".SAFE"))
-                     for v in json.loads(path.read_text())["value"]]
-        else:
+        if path.suffix not in (".geojson", ".json"):
             continue
-        a, b = coverage(path)
+        try:
+            if path.name.startswith("asf_s1_slc_"):
+                mission = "SENTINEL-1"
+                items = [(f["properties"]["platform"], f["properties"]["startTime"],
+                          f["properties"]["stopTime"], f["properties"]["sceneName"])
+                         for f in json.loads(path.read_text())["features"]]
+            elif path.name.startswith("cdse_s2_l2a_"):
+                mission = "SENTINEL-2"
+                items = [("Sentinel-2" + v["Name"][2], v["ContentDate"]["Start"],
+                          v["ContentDate"]["End"], v["Name"].removesuffix(".SAFE"))
+                         for v in json.loads(path.read_text())["value"]]
+            else:
+                continue
+            a, b = coverage(path)
+        except (ValueError, KeyError, TypeError) as e:
+            # json.JSONDecodeError is a ValueError. / json.JSONDecodeError je ValueError.
+            print(f"WARNING: skipping catalogue {path}: {e}", file=sys.stderr)
+            continue
         rel = path.relative_to(root).as_posix()
         # A catalogue with no scenes still counts as coverage. / Prazan katalog se i dalje računa kao pokrivenost.
         scenes.append({"mission": mission, "platform": None, "catalog": rel, "cov_start": a, "cov_end": b})
@@ -145,10 +161,14 @@ def classify(passes: pd.DataFrame, scenes: list[dict]) -> pd.DataFrame:
             res.append(("unknown", None, None))
             continue
         t = utc(str(r.time_utc).replace(" ", "T"))
-        tol = timedelta(minutes=S1_TOL_MIN if mission == "SENTINEL-1" else S2_TOL_MIN)
         same = [s for s in scenes if s["mission"] == mission]
-        hit = next((s for s in same if s["platform"] == sat
-                    and s["start"] - tol <= t <= s["stop"] + tol), None)
+        if mission == "SENTINEL-1":
+            tol = timedelta(minutes=S1_TOL_MIN)
+            match = lambda s: s["start"] - tol <= t <= s["stop"] + tol  # noqa: E731
+        else:
+            lo, hi = timedelta(minutes=S2_BEFORE_MIN), timedelta(minutes=S2_AFTER_MIN)
+            match = lambda s: t - lo <= s["start"] <= t + hi  # noqa: E731
+        hit = next((s for s in same if s["platform"] == sat and match(s)), None)
         if hit:
             res.append(("yes", hit["scene_id"], hit["catalog"]))
             continue
