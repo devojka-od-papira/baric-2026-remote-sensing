@@ -107,9 +107,22 @@ recorded within 412 km that night (the nearest was over the Adriatic), so the
 flashes are unlikely to be lightning and are consistent with an explosion or fire.
 The ~8 km offset is of the order of one LI pixel at this latitude. Parallax does
 not explain it: correcting a ground source placed at cloud-top height would move
-it north-east, away from the plant (about 11 km for 5 km height). The analysis
-window starts at 01:30 UTC, half an hour before the first reported explosions
-(shortly after 03:00 local time).
+it north-east, away from the plant (about 11 km for 5 km height).
+
+Reported time of the event (`baric.EVENT_REPORTED_UTC`): these are times taken from
+public statements, not times established by this analysis (sources accessed
+18 Dec 2026). The Seismological Survey of Serbia
+[reported](https://www.seismo.gov.rs/Eksplozija.pdf) more than ten detonations
+within 15 minutes starting from 02:38 UTC (03:38 local time), the strongest at
+02:40:37 UTC (03:40:37 local). The Ministry of Interior
+[reported](https://www.novosti.rs/drustvo/vesti/1680015/zvanicno-oglasio-mup-eksploziji-namenskoj-prva-iskra-baric) that the Belgrade fire
+brigade received the first call about an explosion at 02:14 UTC (03:14 local);
+that is the time of the call, not of the explosion. Media citing residents give
+about 02:30 UTC (03:30 local). The repository uses 02:38 UTC as the approximate
+reference time. The first LI flash (02:40:37 UTC) falls in the same second as the
+strongest reported detonation; the reported time is given to the second and its
+exact definition (origin time or arrival at a station) is not stated. The analysis
+window starts at 01:30 UTC, before all of the reported times.
 
 ### 3. Active fires (FIRMS)
 
