@@ -5,10 +5,11 @@ asf_s1_slc_2026-12-01_2026-12-18.geojson
   end 2026-12-18T23:59:59Z:
   https://api.daac.asf.alaska.edu/services/search/param?platform=SENTINEL-1&processingLevel=SLC&intersectsWith=POINT(20.2632 44.6558)&start=2026-12-01T00:00:00Z&end=2026-12-18T23:59:59Z&output=geojson
 
-asf_s1_all_2026-12-12T0440Z_2026-12-12T0505Z.geojson
-  ASF search API, every Sentinel-1 product (any area, any level) sensed between
-  2026-12-12T04:40Z and 05:05Z, to check the predicted Sentinel-1D pass at 04:54:10 UTC:
-  https://api.daac.asf.alaska.edu/services/search/param?platform=SENTINEL-1&start=2026-12-12T04:40:00Z&end=2026-12-12T05:05:00Z&output=geojson&maxResults=50
+asf_s1d_all_2026-12-12T0440Z_2026-12-12T0505Z.geojson
+  ASF search API, every Sentinel-1D product (any area, any level, no result cap)
+  sensed between 2026-12-12T04:40Z and 05:05Z, to check the predicted Sentinel-1D
+  pass at 04:54:10 UTC (retrieved 2026-12-18T11:23Z):
+  https://api.daac.asf.alaska.edu/services/search/param?platform=SENTINEL-1D&start=2026-12-12T04:40:00Z&end=2026-12-12T05:05:00Z&output=geojson&maxResults=2000
 
 cdse_s2_l2a_2026-12-01_2026-12-18.json
   Copernicus Data Space Ecosystem OData catalogue, Sentinel-2 L2A (S2MSI2A) intersecting

@@ -133,17 +133,19 @@ def load_catalogs(root: Path) -> list[dict]:
             else:
                 continue
             a, b = coverage(path)
-        except (ValueError, KeyError, TypeError) as e:
-            # json.JSONDecodeError is a ValueError. / json.JSONDecodeError je ValueError.
-            print(f"WARNING: skipping catalogue {path}: {e}", file=sys.stderr)
+            rel = path.relative_to(root).as_posix()
+            parsed = [{"mission": mission, "platform": platform.upper(), "start": utc(t0),
+                       "stop": utc(t1), "scene_id": name, "catalog": rel,
+                       "cov_start": a, "cov_end": b}
+                      for platform, t0, t1, name in items]
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError) as e:
+            # The whole file is skipped (json.JSONDecodeError is a ValueError).
+            # SR: Preskače se ceo fajl (json.JSONDecodeError je ValueError).
+            print(f"WARNING: skipping catalogue {path}: {e!r}", file=sys.stderr)
             continue
-        rel = path.relative_to(root).as_posix()
         # A catalogue with no scenes still counts as coverage. / Prazan katalog se i dalje računa kao pokrivenost.
         scenes.append({"mission": mission, "platform": None, "catalog": rel, "cov_start": a, "cov_end": b})
-        for platform, t0, t1, name in items:
-            scenes.append({"mission": mission, "platform": platform.upper(), "start": utc(t0),
-                           "stop": utc(t1), "scene_id": name, "catalog": rel,
-                           "cov_start": a, "cov_end": b})
+        scenes.extend(parsed)
     return scenes
 
 

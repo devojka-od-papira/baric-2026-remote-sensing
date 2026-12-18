@@ -75,3 +75,10 @@ def test_s2_early_datatake_and_bad_catalogue_skipped(tmp_path, capsys):
                         ("SENTINEL-2B", "2026-12-16 10:10:00", "", 101)), load_catalogs(tmp_path))
     assert list(t.acquired) == ["yes", "no"]
     assert capsys.readouterr().err.count("WARNING: skipping catalogue") == 2
+
+
+def test_bad_record_skips_whole_catalogue(tmp_path, capsys):
+    asf(tmp_path / "asf_s1_slc_2026-12-01_2026-12-18.geojson", [
+        ("Sentinel-1C", None, "2026-12-13T04:46:03Z", "S1C_BAD")])
+    assert load_catalogs(tmp_path) == []
+    assert "WARNING: skipping catalogue" in capsys.readouterr().err

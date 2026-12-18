@@ -106,10 +106,13 @@ python -m baric.acquisitions outputs/ archive/catalog/ docs/data/
 ```
 
 Example: Sentinel-1D passed on 12 Dec at 04:54:10 UTC with Barič 347 km from
-nadir, inside the IW swath, but there is no scene. An ASF search on 18 Dec 2026,
-11:06 UTC (`archive/catalog/2026-12-18T1106Z/`) found no Sentinel-1D product of
-any level over Barič that morning; on that orbit Sentinel-1D products begin at
-04:58 UTC near 29° N, so the radar was not recording over Serbia on that pass.
+nadir, just inside the approximate IW swath used by `baric.passes`, but no scene
+covers Barič. ASF searches on 18 Dec 2026 (`archive/catalog/2026-12-18T1106Z/`)
+show that Sentinel-1D did record IW scenes on that orbit (relative orbit 51), but
+the eastern edge of the nearest scene footprint
+(`S1D_IW_SLC__1SDV_20261212T045355_..._1990`) lies about 18 km west of Barič, and
+no Sentinel-1 product of 12 Dec contains the site. The swath limits in
+`baric.passes` are approximate, which matters most for passes near a swath edge.
 The first post-event Sentinel-1 scene is S1C on 13 Dec, 04:45 UTC. Sentinel-1D on
 15 Dec (16:25 UTC) and Sentinel-1A on 16 Dec (16:38 UTC) were also in the swath
 without a scene; every Sentinel-2 pass from 13 to 16 Dec has a scene.

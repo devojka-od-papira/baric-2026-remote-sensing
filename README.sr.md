@@ -106,10 +106,13 @@ python -m baric.acquisitions outputs/ archive/catalog/ docs/data/
 ```
 
 Primer: Sentinel-1D je preleteo 12. 12. u 04:54:10 UTC sa Baričem 347 km od
-nadira, unutar IW zahvata, ali scene nema. ASF pretraga od 18. 12. 2026. u 11:06 UTC
-(`archive/catalog/2026-12-18T1106Z/`) nije našla nijedan Sentinel-1D proizvod bilo
-kog nivoa iznad Bariča tog jutra; na toj orbiti Sentinel-1D proizvodi počinju u
-04:58 UTC na oko 29° N, pa radar na tom preletu nije snimao iznad Srbije. Prva
+nadira, tik unutar približnog IW zahvata koji koristi `baric.passes`, ali nijedna
+scena ne pokriva Barič. ASF pretrage od 18. 12. 2026.
+(`archive/catalog/2026-12-18T1106Z/`) pokazuju da je Sentinel-1D na toj orbiti
+(relativna orbita 51) snimao IW scene, ali je istočna ivica obuhvata najbliže scene
+(`S1D_IW_SLC__1SDV_20261212T045355_..._1990`) oko 18 km zapadno od Bariča, a nijedan
+Sentinel-1 proizvod od 12. 12. ne sadrži lokaciju. Granice zahvata u `baric.passes`
+su približne, što je najvažnije za prelete blizu ivice zahvata. Prva
 Sentinel-1 scena posle događaja je S1C od 13. 12. u 04:45 UTC. Sentinel-1D 15. 12.
 (16:25 UTC) i Sentinel-1A 16. 12. (16:38 UTC) takođe su imali Barič u zahvatu bez
 scene; svi Sentinel-2 preleti od 13. do 16. 12. imaju scenu.
