@@ -16,7 +16,7 @@ događaja.
 |---|---|---|
 | `baric.passes` | CelesTrak GP elementi, SGP4 | Koji sateliti za posmatranje Zemlje su mogli da snime Barič od 12. do 20. decembra? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3,9 µm), MTG LI | Šta su geostacionarni senzori zabeležili tokom noći (01:30–05:30 UTC)? |
-| FIRMS arhiva | NASA FIRMS VIIRS / MODIS NRT | Da li su detektovana aktivna žarišta? |
+| `baric.firms_passes` | NASA FIRMS VIIRS / MODIS NRT | U kojim preletima su detektovana aktivna žarišta, a u kojim nisu? |
 | `baric.s2_burn` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC preko ASF HyP3 | Gde je pala interferometrijska koherencija? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC preko ASF HyP3 | Da li se radarsko povratno rasejanje promenilo na lokaciji? |
@@ -30,6 +30,7 @@ archive/          zamrznuti ulazi korišćeni za rezultate (GP elementi, FIRMS C
 docs/             CesiumJS veb pregledač (GitHub Pages) i njegovi slojevi u docs/data/
 outputs/          tabele i slike sa rezultatima
 src/baric/        Python paket
+tests/            testovi (pip install -e ".[test]" && pytest)
 data/             preuzeti sirovi podaci (nisu u gitu; prave ih skripte)
 ```
 
@@ -113,10 +114,43 @@ posle 03:00 po lokalnom vremenu).
 
 ### 3. Aktivna žarišta (FIRMS)
 
-`archive/firms/` sadrži NASA FIRMS NRT fajlove za Evropu (7 dana, preuzeto
-13. 12. 2026. u 04:39 UTC). NOAA-21 VIIRS je 12. 12. u 10:34 UTC zabeležio dva
-vatrena piksela u Bariču (FRP 78 i 32 MW), u preletu koji `baric.passes` predviđa
-za 10:33:40 UTC.
+```bash
+python -m baric.firms_passes archive/firms outputs/   # -> outputs/baric_firms_passes.csv
+```
+
+`archive/firms/` sadrži dva snimka NASA FIRMS NRT fajlova za Evropu (poslednjih
+7 dana), preuzeta 13. 12. 2026. u 04:39 UTC i 18. 12. 2026. u 11:03 UTC. Za svaki
+VIIRS / MODIS prelet koji `baric.passes` predviđa od 12. 12. u 02:00 UTC, modul broji
+FIRMS detekcije u krugu od 5 km oko 44,6558° N, 20,2632° E i u ±10 min od preleta.
+Prelet se označava kao `in_archive` samo ako neki snimak ima podatke tog satelita
+oko vremena preleta (procena iz najranijeg i najkasnijeg zapisa), inače kao
+`not_in_archive`, a kao `no_data_for_satellite` kada su fajlovi tog satelita prazni.
+
+| Vreme (UTC) | Satelit | Udaljenost od nadira | FIRMS detekcije u krugu od 5 km |
+|---|---|---:|---|
+| 12. 12. 10:33:40 | NOAA-21 | 1048 km | 2 (FRP 78 i 32 MW) |
+| 12. 12. 11:13:40 | Suomi NPP | 649 km | nema podataka |
+| 12. 12. 11:30:50 | NOAA-20 | 123 km | 0 |
+| 12. 12. 12:13:50 | NOAA-21 | 874 km | 0 |
+| 12. 12. 12:49:20 | Suomi NPP | 1207 km | nema podataka |
+| 12. 12. 23:46:50 | NOAA-20 | 1169 km | 0 |
+| 13. 12. 00:30:00 | NOAA-21 | 166 km | 2 (FRP 6,9 i 5,0 MW) |
+| 13. 12. 00:31:40 | Suomi NPP | 517 km | nema podataka |
+| 13. 12. 01:27:10 | NOAA-20 | 776 km | 1 (FRP 6,2 MW) |
+| 13. 12. 02:06:40 | Suomi NPP | 1287 km | nema podataka |
+
+FIRMS je zabeležio toplotu na lokaciji u tri preleta: NOAA-21 12. 12. u 10:34 UTC i,
+naredne noći, NOAA-21 u 00:30 i NOAA-20 u 01:28 UTC 13. 12. U tri druga NOAA preleta
+12. 12. (11:30, 12:13 i 23:46 UTC) i u svim NOAA preletima u arhivi od 13. 12. u
+10:15 UTC do 18. 12. u 01:33 UTC nije bilo detekcije u krugu od 5 km. Prelet bez
+detekcije može imati više razloga, na primer oblake, tinjanje ispod praga
+detekcije, veliki ugao gledanja ili NRT kašnjenje obrade; podaci ne pokazuju koji
+od njih važi. Suomi NPP fajlovi su prazni u oba snimka, pa su Suomi NPP preleti
+„nema podataka”, a ne „bez detekcije”. Detekcije od 13. 12. postoje samo u drugom
+snimku: prvi se završio pre tih preleta. FIRMS NRT fajlovi nemaju kolonu `type`
+(ona postoji samo u standardnom arhivskom proizvodu), pa detekcije nemaju FIRMS
+klasifikaciju izvora; svih pet su označene `daynight` D (12. 12.) ili N (13. 12.),
+sa pouzdanošću high (78 MW) ili nominal (ostale).
 
 ### 4. Snimci pre i posle događaja
 

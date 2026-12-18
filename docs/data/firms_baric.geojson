@@ -57,6 +57,63 @@
     "daynight": "D",
     "bright_ti4": "331.28"
    }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.26028,
+     44.65796
+    ]
+   },
+   "properties": {
+    "acq_date": "2026-12-13",
+    "acq_time": "0128",
+    "satellite": "N20",
+    "confidence": "nominal",
+    "frp": "6.21",
+    "daynight": "N",
+    "bright_ti4": "331.91"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.26345,
+     44.6586
+    ]
+   },
+   "properties": {
+    "acq_date": "2026-12-13",
+    "acq_time": "0030",
+    "satellite": "N21",
+    "confidence": "nominal",
+    "frp": "4.98",
+    "daynight": "N",
+    "bright_ti4": "330.12"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.26257,
+     44.65526
+    ]
+   },
+   "properties": {
+    "acq_date": "2026-12-13",
+    "acq_time": "0030",
+    "satellite": "N21",
+    "confidence": "nominal",
+    "frp": "6.9",
+    "daynight": "N",
+    "bright_ti4": "345.48"
+   }
   }
  ]
 }
