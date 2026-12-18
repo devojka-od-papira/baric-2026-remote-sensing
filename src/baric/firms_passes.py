@@ -9,9 +9,10 @@ A pass without detections is only reported as "no_detection" when the archive
 holds data from that satellite up to the pass. FIRMS files are rolling 7-day
 snapshots with an NRT delay, so the period each snapshot covers is estimated per
 satellite from its earliest and latest record; passes outside every such period
-are "not_in_archive", and a satellite whose files are all empty is
-"no_data_for_satellite". The estimate is approximate: a snapshot can hold data for
-a pass in which nothing was detected anywhere in Europe after its last record. The number of
+(the whole ±WINDOW_MIN window must lie inside one period) are "not_in_archive",
+and a satellite with no records in any file is "no_data_for_satellite". The
+estimate is conservative: a snapshot can hold data for a pass after its last
+record if nothing was detected anywhere in Europe in that pass. The number of
 detections says nothing about why a pass had none (clouds, smouldering below the
 detection threshold, viewing angle, NRT delay).
 
@@ -27,8 +28,9 @@ broji FIRMS detekcije u krugu od RADIUS_KM oko lokacije i u ±WINDOW_MIN od prel
 Prelet bez detekcija označava se kao "no_detection" samo ako arhiva ima podatke
 tog satelita do preleta. FIRMS fajlovi su sedmodnevni snimci sa NRT kašnjenjem,
 pa se period koji svaki snimak pokriva procenjuje po satelitu iz najranijeg i
-najkasnijeg zapisa; preleti van svih takvih perioda su "not_in_archive", a satelit
-čiji su svi fajlovi prazni je "no_data_for_satellite". Procena je približna: snimak
+najkasnijeg zapisa; preleti van svih takvih perioda (ceo ±WINDOW_MIN prozor mora
+biti unutar jednog perioda) su "not_in_archive", a satelit bez ijednog zapisa je
+"no_data_for_satellite". Procena je približna: snimak
 može imati podatke i za prelet posle poslednjeg zapisa u kome nigde u Evropi
 ništa nije detektovano. Broj detekcija ne govori zašto ih u nekom
 preletu nema (oblaci, tinjanje ispod praga detekcije, ugao gledanja, NRT kašnjenje).
@@ -87,13 +89,13 @@ def load_firms(archive: Path) -> tuple[pd.DataFrame, Coverage, list[str]]:
 
     Returns all records (duplicates across overlapping snapshots dropped, with an
     acq_utc column and the file prefix), the (earliest, latest) record time of each
-    snapshot per file prefix (an empty list if all files of that prefix are empty)
-    and the snapshot folder names.
+    snapshot per FIRMS satellite code (a code with no records has no entry; Aqua and
+    Terra share the MODIS files but are kept apart) and the snapshot folder names.
 
     SR: Čita sve FIRMS snimke iz archive/firms/. Vraća sve zapise (bez duplikata iz
-    preklopljenih snimaka, sa kolonom acq_utc i prefiksom fajla), najkasnije vreme
-    zapisa (najranije, najkasnije) svakog snimka po prefiksu fajla (prazna lista ako
-    su svi fajlovi tog prefiksa prazni) i nazive foldera snimaka.
+    preklopljenih snimaka, sa kolonom acq_utc i prefiksom fajla), vreme prvog i
+    poslednjeg zapisa svakog snimka po FIRMS oznaci satelita (oznaka bez zapisa nema
+    unos; Aqua i Terra dele MODIS fajlove, ali se vode odvojeno) i nazive foldera snimaka.
     """
     frames, cov, snapshots = [], {}, []
     for f in sorted(Path(archive).glob("*/*.csv")):
@@ -103,13 +105,13 @@ def load_firms(archive: Path) -> tuple[pd.DataFrame, Coverage, list[str]]:
         if prefix is None:
             continue
         df = pd.read_csv(f, dtype={"acq_time": str, "satellite": str})
-        cov.setdefault(prefix, [])
         if df.empty:
             continue
         df["acq_utc"] = pd.to_datetime(df.acq_date + " " + df.acq_time.str.zfill(4),
                                        format="%Y-%m-%d %H%M", utc=True)
         df["file_prefix"] = prefix
-        cov[prefix].append((df.acq_utc.min(), df.acq_utc.max()))
+        for code, g in df.groupby("satellite"):
+            cov.setdefault(code, []).append((g.acq_utc.min(), g.acq_utc.max()))
         frames.append(df)
     cols = ["latitude", "longitude", "acq_date", "acq_time", "satellite"]
     records = (pd.concat(frames, ignore_index=True).drop_duplicates(cols).reset_index(drop=True)
@@ -143,7 +145,7 @@ def match_passes(passes: pd.DataFrame, records: pd.DataFrame,
     for _, r in p.iterrows():
         prefix = FIRMS_FILE[r.satellite]
         codes = {MODIS_CODE[r.satellite]} if prefix == "MODIS" else FIRMS_CODE[prefix]
-        periods = coverage.get(prefix, [])
+        periods = [p for c in codes for p in coverage.get(c, [])]
         last = max((b for _, b in periods), default=None)
         row = {"time_utc": r.t.strftime("%Y-%m-%dT%H:%M:%SZ"), "satellite": r.satellite,
                "instrument": r.instrument, "nadir_offset_km": r.nadir_offset_km,
@@ -152,7 +154,8 @@ def match_passes(passes: pd.DataFrame, records: pd.DataFrame,
                "snapshots": ";".join(snapshots)}
         if not periods:
             row["coverage"] = "no_data_for_satellite"
-        elif not any(a - win <= r.t <= b + win for a, b in periods):
+        # The whole ±window must lie inside one snapshot's period. / Ceo ±prozor mora biti unutar perioda jednog snimka.
+        elif not any(a <= r.t - win and r.t + win <= b for a, b in periods):
             row["coverage"] = "not_in_archive"
         else:
             hit = near[near.satellite.isin(codes) & ((near.acq_utc - r.t).abs() <= win)]
