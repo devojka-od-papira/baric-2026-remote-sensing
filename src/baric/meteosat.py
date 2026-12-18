@@ -51,8 +51,10 @@ from pathlib import Path
 # Analysis point: NOAA-21 VIIRS fire pixel, 12 Dec 10:34 UTC.
 # SR: Tačka analize: NOAA-21 VIIRS vatreni piksel, 12. 12. u 10:34 UTC.
 LAT, LON = 44.6548, 20.2656
-# First explosions were reported shortly after 03:00 local time (02:00 UTC); the window starts 30 min earlier.
-# SR: Prve eksplozije prijavljene su nešto posle 03:00 po lokalnom vremenu (02:00 UTC); prozor počinje pola sata ranije.
+# The window starts well before every reported time of the event (02:14-02:40 UTC, see
+# baric.EVENT_REPORTS; reference baric.EVENT_REPORTED_UTC); it ends at 05:30 UTC.
+# SR: Prozor počinje znatno pre svih prijavljenih vremena događaja (02:14-02:40 UTC, vidi
+# baric.EVENT_REPORTS; referentno baric.EVENT_REPORTED_UTC); završava se u 05:30 UTC.
 START = datetime(2026, 12, 12, 1, 30, tzinfo=timezone.utc)
 END = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
 # Paths relative to the repository root. / Putanje relativne u odnosu na koren repozitorijuma.

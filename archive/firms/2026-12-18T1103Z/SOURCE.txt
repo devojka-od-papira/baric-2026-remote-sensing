@@ -1,0 +1,6 @@
+NASA FIRMS active fire data, Europe, last 7 days (NRT), downloaded without login from
+https://firms.modaps.eosdis.nasa.gov/data/active_fire/<product>/csv/<file>
+  noaa-21-viirs-c2/csv/J2_VIIRS_C2_Europe_7d.csv
+  noaa-20-viirs-c2/csv/J1_VIIRS_C2_Europe_7d.csv
+  suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Europe_7d.csv
+  modis-c6.1/csv/MODIS_C6_1_Europe_7d.csv
