@@ -17,7 +17,7 @@ const TEXT = {
     sats: "Sateliti i preleti",
     firms: "Žarišta požara FIRMS (VIIRS)",
     coh: "Pad koherencije, Sentinel-1 (7–13. 12., silazna putanja)",
-    dnbr: "Promena NBR, Sentinel-2 (24. 11. → 13. 12.)",
+    dnbr: "Spektralna promena (dNBR), Sentinel-2 (24. 11. → 13. 12.)",
     li: "Optički bljeskovi MTG LI (12. 12, 02:40–02:44 UTC)",
     seviri: "Toplotni signal SEVIRI 3,9 µm (12. 12, ~02:40 UTC)",
     seviriLabel: (p) => `SEVIRI 3,9 µm, ${p.scan_time_utc.slice(11, 16)} UTC\n(okvir = jedan SEVIRI piksel, ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km)`,
@@ -47,7 +47,7 @@ const TEXT = {
     sats: "Satellites and passes",
     firms: "FIRMS fire hotspots (VIIRS)",
     coh: "Coherence loss, Sentinel-1 (7–13 Dec, descending track)",
-    dnbr: "NBR change, Sentinel-2 (24 Nov → 13 Dec)",
+    dnbr: "Spectral change (dNBR), Sentinel-2 (24 Nov → 13 Dec)",
     li: "MTG LI optical flashes (12 Dec, 02:40–02:44 UTC)",
     seviri: "SEVIRI 3.9 µm thermal signal (12 Dec, ~02:40 UTC)",
     seviriLabel: (p) => `SEVIRI 3.9 µm, ${p.scan_time_utc.slice(11, 16)} UTC\n(box = one SEVIRI pixel, ~${p.pixel_size_km[0]} × ${p.pixel_size_km[1]} km)`,
@@ -214,8 +214,8 @@ const seviri = Cesium.GeoJsonDataSource.load("data/seviri_baric.geojson", {
   return new Cesium.CustomDataSource("seviri");
 });
 
-// Plant: location of the largest dNBR change (baric.s2_burn), next to the high-confidence FIRMS detection.
-// SR: Fabrika: mesto najveće promene dNBR (baric.s2_burn), uz FIRMS detekciju visoke pouzdanosti.
+// Plant: location of the largest dNBR change (baric.s2_change), next to the high-confidence FIRMS detection.
+// SR: Fabrika: mesto najveće promene dNBR (baric.s2_change), uz FIRMS detekciju visoke pouzdanosti.
 const plant = viewer.entities.add({
   position: Cesium.Cartesian3.fromDegrees(20.26324, 44.65575),
   point: { pixelSize: 9, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 2,
@@ -236,8 +236,8 @@ const coh = fetch("data/coherence_loss_desc.json").then((r) => r.json()).then(({
   return layer;
 });
 
-// Sentinel-2 dNBR (baric.s2_burn): yellow to red = dNBR > 0.27; cloud, snow and water masked.
-// SR: Sentinel-2 dNBR (baric.s2_burn): žuto do crveno = dNBR > 0,27; oblaci, sneg i voda su maskirani.
+// Sentinel-2 spectral change (baric.s2_change): yellow to red = dNBR > 0.27; cloud, snow and water masked.
+// SR: Spektralna promena Sentinel-2 (baric.s2_change): žuto do crveno = dNBR > 0,27; oblaci, sneg i voda su maskirani.
 const dnbr = fetch("data/s2_dnbr.json").then((r) => r.json()).then(({ bounds }) =>
   viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
     url: "data/s2_dnbr.png",

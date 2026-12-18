@@ -17,7 +17,7 @@ događaja.
 | `baric.passes` | CelesTrak GP elementi, SGP4 | Koji sateliti za posmatranje Zemlje su mogli da snime Barič od 12. do 20. decembra? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3,9 µm), MTG LI | Šta su geostacionarni senzori zabeležili tokom noći (01:30–05:30 UTC)? |
 | FIRMS arhiva | NASA FIRMS VIIRS / MODIS NRT | Da li su detektovana aktivna žarišta? |
-| `baric.s2_burn` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
+| `baric.s2_change` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC preko ASF HyP3 | Gde je pala interferometrijska koherencija? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC preko ASF HyP3 | Da li se radarsko povratno rasejanje promenilo na lokaciji? |
 | `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL stanovništvo, Copernicus DEM | Šta se nalazilo i ko je živeo na 500 m, 1 km i 2 km od kompleksa? |
@@ -182,22 +182,27 @@ i posle potiču sa dva satelita (S1D, S1C); zone preklapanja i senke nisu maskir
 jedan par po putanji ne daje procenu uobičajene promene iz nedelje u nedelju na samoj
 lokaciji.
 
-**Sentinel-2 dNBR**
+**Spektralna promena (dNBR), Sentinel-2**
 
 ```bash
-python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24
-python -m baric.s2_burn data/s2 outputs - 2026-11-21     # kontrola sa drugim datumom pre događaja
+python -m baric.s2_change data/s2 outputs docs/data 2026-11-24
+python -m baric.s2_change data/s2 outputs - 2026-11-21     # kontrola sa drugim datumom pre događaja
 ```
 
 Ulaz: izvozi iz Copernicus Browser-a `data/s2/baric_<datum>_raw.zip`. Scena od
 1. 12. je 86% pod snegom i ne koristi se. Najjači dNBR (0,93–0,98) je na
 44,6558° N, 20,2632° E, uz istočni deo kompleksa, sa oko 2,3 ha kontinualno iznad
-0,27 (USGS: umerena jačina). Lokacija je ista za oba datuma pre događaja.
+dNBR 0,27. Lokacija je ista za oba datuma pre događaja. Rezultat se opisuje kao
+spektralna promena, a ne kao opožarena površina: klase težine požara (npr. USGS)
+kalibrisane su za vegetacione požare, a na industrijskom kompleksu i u selu u
+decembru dNBR menjaju i krhotine, čađ, uklonjeni krovovi i vlaga. dNBR na izgrađenoj
+površini nije mera težine požara. `baric.s2_burn` ostaje kao alias za
+`baric.s2_change` radi starijih komandi.
 
 ### 5. 3D pregledač
 
 `docs/` je CesiumJS pregledač koji prikazuje putanje satelita iz CZML fajla, FIRMS
-detekcije, MTG LI bljeskove, SEVIRI piksel sa toplotnim signalom na 3,9 µm (obris celog piksela), pad koherencije Sentinel-1 i Sentinel-2 dNBR.
+detekcije, MTG LI bljeskove, SEVIRI piksel sa toplotnim signalom na 3,9 µm (obris celog piksela), pad koherencije Sentinel-1 i spektralnu promenu Sentinel-2 (dNBR).
 Interfejs je dostupan na srpskom i engleskom (prekidač u panelu, ili `?lang=sr` /
 `?lang=en` u adresi).
 

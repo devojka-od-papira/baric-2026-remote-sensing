@@ -17,7 +17,7 @@ the event.
 | `baric.passes` | CelesTrak GP elements, SGP4 | Which Earth observation satellites could image Barič between 12 and 20 December? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3.9 µm), MTG LI | What did geostationary sensors record during the night (01:30–05:30 UTC)? |
 | FIRMS archive | NASA FIRMS VIIRS / MODIS NRT | Were active fires detected? |
-| `baric.s2_burn` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
+| `baric.s2_change` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC via ASF HyP3 | Where did interferometric coherence drop? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC via ASF HyP3 | Did radar backscatter change at the site? |
 | `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL population, Copernicus DEM | What stood and who lived within 500 m, 1 km and 2 km of the complex? |
@@ -182,23 +182,27 @@ other). Pre and post scenes come from two satellites (S1D, S1C); layover and sha
 are not masked; one pair per track gives no estimate of normal week-to-week change at
 the site itself.
 
-**Sentinel-2 dNBR**
+**Spectral change (dNBR), Sentinel-2**
 
 ```bash
-python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24
-python -m baric.s2_burn data/s2 outputs - 2026-11-21     # control with a second pre-event date
+python -m baric.s2_change data/s2 outputs docs/data 2026-11-24
+python -m baric.s2_change data/s2 outputs - 2026-11-21     # control with a second pre-event date
 ```
 
 Input: Copernicus Browser exports `data/s2/baric_<date>_raw.zip`. The 1 Dec scene
 is 86% snow-covered and is not used. The strongest dNBR (0.93–0.98) is at
 44.6558° N, 20.2632° E, along the eastern part of the complex, with about 2.3 ha
-continuously above 0.27 (USGS moderate severity). The location is the same for
-both pre-event dates.
+continuously above dNBR 0.27. The location is the same for both pre-event dates.
+The result is described as spectral change, not as burned area: burn-severity
+classes (such as USGS) are calibrated for vegetation fires, while on an industrial
+site and in a village in December dNBR is also changed by debris, soot, removed
+roofs and moisture. dNBR on built-up land is not a measure of fire severity.
+`baric.s2_burn` remains as an alias of `baric.s2_change` for older commands.
 
 ### 5. 3D viewer
 
 `docs/` is a CesiumJS viewer showing satellite tracks from the CZML file, FIRMS
-detections, MTG LI flashes, the SEVIRI 3.9 µm hot pixel (whole pixel footprint), Sentinel-1 coherence loss and Sentinel-2 dNBR. The
+detections, MTG LI flashes, the SEVIRI 3.9 µm hot pixel (whole pixel footprint), Sentinel-1 coherence loss and Sentinel-2 spectral change (dNBR). The
 interface is available in English and Serbian (toggle in the panel, or `?lang=en`
 / `?lang=sr` in the URL).
 
