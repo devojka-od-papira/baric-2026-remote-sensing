@@ -38,13 +38,19 @@ BARIC_LON = 20.25
 EVENT_REPORTED_UTC = "2026-12-12T02:38:00Z"
 EVENT_REPORTED_LABEL = "first detonation reported by the Seismological Survey of Serbia (approx.)"
 
-# (time UTC, what was reported, source, URL) / (vreme UTC, šta je prijavljeno, izvor, URL)
+# (start UTC, end UTC, what was reported, source, URL). end is the end of the reported
+# interval or of the precision the time was given with (a time given to the minute
+# spans that minute). / (početak UTC, kraj UTC, šta je prijavljeno, izvor, URL). Kraj je
+# kraj prijavljenog intervala ili preciznosti sa kojom je vreme dato (vreme dato na
+# minut obuhvata taj minut).
 EVENT_REPORTS = (
-    ("2026-12-12T02:14:00Z", "first call to the Belgrade fire brigade reporting an explosion",
+    ("2026-12-12T02:14:00Z", "2026-12-12T02:15:00Z",
+     "first call to the Belgrade fire brigade reporting an explosion",
      "Ministry of Interior via Novosti, 12 Dec 2026",
      "https://www.novosti.rs/drustvo/vesti/1680015/zvanicno-oglasio-mup-eksploziji-namenskoj-prva-iskra-baric"),
-    ("2026-12-12T02:38:00Z", "start of a series of more than 10 detonations within 15 min",
+    ("2026-12-12T02:38:00Z", "2026-12-12T02:53:00Z",
+     "series of more than 10 detonations within 15 min, starting from 02:38",
      "Seismological Survey of Serbia, 12 Dec 2026", "https://www.seismo.gov.rs/Eksplozija.pdf"),
-    ("2026-12-12T02:40:37Z", "strongest detonation of the series",
+    ("2026-12-12T02:40:37Z", "2026-12-12T02:40:38Z", "strongest detonation of the series",
      "Seismological Survey of Serbia, 12 Dec 2026", "https://www.seismo.gov.rs/Eksplozija.pdf"),
 )

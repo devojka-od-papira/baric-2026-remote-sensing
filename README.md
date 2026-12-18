@@ -21,6 +21,7 @@ the event.
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC via ASF HyP3 | Where did interferometric coherence drop? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC via ASF HyP3 | Did radar backscatter change at the site? |
 | `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL population, Copernicus DEM | What stood and who lived within 500 m, 1 km and 2 km of the complex? |
+| `baric.timeline` | Outputs of all modules above | What did each sensor record, and when (UTC, with uncertainty)? |
 | `docs/` | All of the above | 3D visualisation on a globe |
 
 ## Repository structure
@@ -347,6 +348,34 @@ Limitations:
   buildings; a Seveso-style analysis needs the official site plan.
 - Names are kept only for OSM public facilities. Names of businesses and private
   practices from Overture places are not stored.
+
+### 7. Timeline
+
+```bash
+python -m baric.timeline outputs/ docs/data/
+```
+
+Collects the existing outputs into one table of observations in UTC
+(`outputs/baric_timeline.csv`), a figure (`outputs/baric_timeline.png`) and a
+viewer layer (`docs/data/timeline.json`, EN/SR labels, shown on the viewer's time
+bar). It downloads nothing and re-runs no analysis; a source whose input is missing
+(for example FCI, not yet analysed) is skipped with a warning. Columns: `start_utc`,
+`end_utc` (ISO 8601, Z), `start_local` (CET, for reference only), `source`,
+`instrument`, `kind` (`detection` / `no_detection` / `acquisition` / `reported`),
+`value`, `unit`, `distance_km`, `time_source`, `note`. Rows state what a sensor
+recorded and when, not why; SEVIRI cycles are listed as acquisitions with the
+measured 3.9 µm anomaly, without a detection threshold.
+
+![Timeline](outputs/baric_timeline.png)
+
+Each observation is an interval whose width is its time uncertainty, which differs
+by source: reported times span the precision they were given with (a minute for
+02:14 and 02:38 UTC, one second for 02:40:37 UTC, 15 min for the reported series);
+LI flashes span start (to 1 s) plus duration; SEVIRI gives the line time from the
+file for the peak cycle (02:40:59 UTC) and an estimate (cycle start + 9.5–11.5 min)
+for the others; VIIRS passes are predicted times ±1 min (passes outside the FIRMS
+archive are left out); Sentinel-1 scenes use the catalogue start and stop;
+Sentinel-2 uses the datatake start plus up to 10 min until the site is sensed.
 
 ## Data sources and licences
 
