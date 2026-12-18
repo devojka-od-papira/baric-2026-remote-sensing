@@ -9,6 +9,8 @@ Barič was, approximately, inside the instrument swath.
     python -m baric.passes archive/gp/2026-12-13T0354Z outputs/
 
 Outputs: baric_passes.csv, baric_passes_in_swath.csv and baric_passes.czml.
+If archive/catalog/ exists next to the GP snapshot, baric.acquisitions then marks
+which Sentinel-1/2 passes have a scene in the catalogue (columns acquired, scene_id).
 
 Note: orbit_explorer currently reads data/inputs/ relative to the working
 directory, so run this from the satellite-orbit-explorer root or set
@@ -20,7 +22,9 @@ a uglovi posmatranja i detekcija preleta dolaze iz orbit_explorer-a. Za svaki
 prelet modul daje vreme najveće elevacije (UTC i lokalno), najveću elevaciju,
 udaljenost Bariča od podsatelitske tačke i procenu da li je Barič bio u traci
 snimanja instrumenta. Izlaz: baric_passes.csv, baric_passes_in_swath.csv i
-baric_passes.czml. Napomena: orbit_explorer za sada čita data/inputs/ relativno
+baric_passes.czml. Ako pored GP snimka postoji archive/catalog/, baric.acquisitions
+zatim označava koji Sentinel-1/2 preleti imaju scenu u katalogu (kolone acquired,
+scene_id). Napomena: orbit_explorer za sada čita data/inputs/ relativno
 od radnog direktorijuma, pa se modul pokreće iz korena satellite-orbit-explorer-a.
 """
 
@@ -273,6 +277,12 @@ def main(argv: list[str] | None = None) -> None:
     seen.to_csv(out / "baric_passes_in_swath.csv", index=False)
     (out / "baric_passes.czml").write_text(json.dumps(to_czml(df, data)))
     print(f"{len(df)} passes above the horizon, {len(seen)} with Barič inside the swath")
+    # Mark which Sentinel-1/2 passes have a scene in the catalogue (baric.acquisitions).
+    # SR: Označava koji Sentinel-1/2 preleti imaju scenu u katalogu (baric.acquisitions).
+    catalog = snapshot.parent.parent / "catalog"
+    if catalog.is_dir():
+        from baric.acquisitions import run as mark_acquisitions
+        mark_acquisitions(out, catalog)
 
 
 if __name__ == "__main__":

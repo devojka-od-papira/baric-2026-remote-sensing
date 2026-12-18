@@ -29,6 +29,10 @@ const TEXT = {
                         `tačan položaj, veličina i temperatura izvora se ne mogu odrediti. Snimak je na 15 minuta. ` +
                         `Signal ne govori ništa o uzroku.<br>Anomalija po ciklusu (K): ` +
                         p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
+    passLegend: "Sentinel-1/2 preleti sa Baričem u zahvatu:",
+    passYes: "scena postoji u katalogu",
+    passNo: "scene nema u katalogu (prelet ≠ snimak)",
+    passUnknown: "katalog ne pokriva to vreme",
     liLabel: "LI bljeskovi 02:40–02:44 UTC\n(krug = jedan LI piksel, ~8 km)",
     plant: "Prva iskra Namenska\n(najveća promena na Sentinel-2)",
     osm: "Podloga OpenStreetMap",
@@ -59,6 +63,10 @@ const TEXT = {
                         `its exact position, size and temperature cannot be determined. Images come every 15 minutes. ` +
                         `The signal says nothing about the cause.<br>Anomaly per cycle (K): ` +
                         p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
+    passLegend: "Sentinel-1/2 passes with Barič in the swath:",
+    passYes: "scene in the catalogue",
+    passNo: "no scene in the catalogue (pass ≠ acquisition)",
+    passUnknown: "catalogue does not cover that time",
     liLabel: "LI flashes 02:40–02:44 UTC\n(circle = one LI pixel, ~8 km)",
     plant: "Prva iskra Namenska\n(largest Sentinel-2 change)",
     osm: "OpenStreetMap basemap",
@@ -130,7 +138,10 @@ const flyBaric = () =>
 const flyGlobe = () =>
   viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(20.25, 44.65, 2.2e7) });
 
-// Satellite tracks and pass lists (baric.passes). / Putanje satelita i spiskovi preleta (baric.passes).
+// Satellite tracks and pass lists (baric.passes); short segments mark Sentinel-1/2 passes,
+// styled by whether the catalogue holds a scene (baric.acquisitions, see the legend).
+// SR: Putanje satelita i spiskovi preleta (baric.passes); kratki segmenti označavaju
+// Sentinel-1/2 prelete, sa stilom prema tome da li katalog ima scenu (baric.acquisitions, vidi legendu).
 const sats = Cesium.CzmlDataSource.load("data/baric_passes.czml");
 viewer.dataSources.add(sats).then((ds) => {
   viewer.clockTrackedDataSource = ds; // CZML clock (12-21 Dec), not now / sat iz CZML-a, ne trenutno vreme
