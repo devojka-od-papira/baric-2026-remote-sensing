@@ -107,9 +107,22 @@ aktivnosti bliže od 412 km (najbliža je bila iznad Jadrana), pa bljeskovi
 verovatno nisu munje i u skladu su sa eksplozijom ili požarom. Odstupanje od ~8 km
 je reda veličine jednog LI piksela na ovoj geografskoj širini. Paralaksa ga ne
 objašnjava: ispravka za izvor na tlu postavljen na visinu vrha oblaka pomerila bi
-tačku ka severoistoku, dalje od fabrike (oko 11 km za visinu od 5 km). Prozor
-analize počinje u 01:30 UTC, pola sata pre prvih prijavljenih eksplozija (nešto
-posle 03:00 po lokalnom vremenu).
+tačku ka severoistoku, dalje od fabrike (oko 11 km za visinu od 5 km).
+
+Prijavljeno vreme događaja (`baric.EVENT_REPORTED_UTC`): to su vremena iz javnih
+saopštenja, a ne vremena utvrđena ovom analizom (izvorima pristupljeno
+18. 12. 2026). Republički seizmološki zavod
+[saopštio je](https://www.seismo.gov.rs/Eksplozija.pdf) da je zabeleženo više od
+deset detonacija u 15 minuta počev od 02:38 UTC (03:38 po lokalnom vremenu), a
+najjača u 02:40:37 UTC (03:40:37 po lokalnom vremenu). MUP je
+[naveo](https://www.novosti.rs/drustvo/vesti/1680015/zvanicno-oglasio-mup-eksploziji-namenskoj-prva-iskra-baric) da je Gradska
+vatrogasno-spasilačka brigada prvu prijavu eksplozije primila u 02:14 UTC (03:14 po
+lokalnom vremenu); to je vreme poziva, a ne eksplozije. Mediji, prema svedočenjima
+građana, navode oko 02:30 UTC (03:30 po lokalnom vremenu). Repozitorijum koristi
+02:38 UTC kao približno referentno vreme. Prvi LI bljesak (02:40:37 UTC) pada u istu
+sekundu kao najjača prijavljena detonacija; prijavljeno vreme je dato na sekundu, a
+nije navedeno da li je to vreme nastanka ili dolaska talasa do stanice. Prozor
+analize počinje u 01:30 UTC, pre svih prijavljenih vremena.
 
 ### 3. Aktivna žarišta (FIRMS)
 
