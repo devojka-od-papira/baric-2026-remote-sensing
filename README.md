@@ -16,7 +16,7 @@ the event.
 |---|---|---|
 | `baric.passes` | CelesTrak GP elements, SGP4 | Which Earth observation satellites could image Barič between 12 and 20 December? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3.9 µm), MTG LI | What did geostationary sensors record during the night (01:30–05:30 UTC)? |
-| FIRMS archive | NASA FIRMS VIIRS / MODIS NRT | Were active fires detected? |
+| `baric.firms_passes` | NASA FIRMS VIIRS / MODIS NRT | In which passes were active fires detected, and in which not? |
 | `baric.s2_change` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC via ASF HyP3 | Where did interferometric coherence drop? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC via ASF HyP3 | Did radar backscatter change at the site? |
@@ -30,6 +30,7 @@ archive/          frozen inputs used for the results (GP elements, FIRMS CSVs, s
 docs/             CesiumJS web viewer (GitHub Pages) and its data layers in docs/data/
 outputs/          result tables and figures
 src/baric/        Python package
+tests/            unit tests (pip install -e ".[test]" && pytest)
 data/             downloaded raw data (not tracked; created by the scripts)
 ```
 
@@ -126,10 +127,45 @@ window starts at 01:30 UTC, before all of the reported times.
 
 ### 3. Active fires (FIRMS)
 
-`archive/firms/` holds the NASA FIRMS NRT files for Europe (7 days, retrieved
-13 Dec 2026, 04:39 UTC). NOAA-21 VIIRS detected two fire pixels at Barič on
-12 Dec at 10:34 UTC (FRP 78 and 32 MW), during the pass predicted by
-`baric.passes` for 10:33:40 UTC.
+```bash
+python -m baric.firms_passes archive/firms outputs/   # -> outputs/baric_firms_passes.csv
+```
+
+`archive/firms/` holds two snapshots of the NASA FIRMS NRT files for Europe (rolling
+7 days), retrieved 13 Dec 2026, 04:39 UTC and 18 Dec 2026, 11:03 UTC. For every
+VIIRS / MODIS pass predicted by `baric.passes` from 12 Dec, 02:00 UTC, the module
+counts FIRMS detections within 5 km of 44.6558° N, 20.2632° E and within ±10 min
+of the pass. A pass is marked `in_archive` only if a snapshot holds data from that
+satellite around the pass time (estimated from its earliest and latest record),
+`not_in_archive` otherwise, and `no_data_for_satellite` when the files of that
+satellite are empty.
+
+| Time (UTC) | Satellite | Distance from nadir | FIRMS detections within 5 km |
+|---|---|---:|---|
+| 12 Dec 10:33:40 | NOAA-21 | 1048 km | 2 (FRP 78 and 32 MW) |
+| 12 Dec 11:13:40 | Suomi NPP | 649 km | no data |
+| 12 Dec 11:30:50 | NOAA-20 | 123 km | 0 |
+| 12 Dec 12:13:50 | NOAA-21 | 874 km | 0 |
+| 12 Dec 12:49:20 | Suomi NPP | 1207 km | no data |
+| 12 Dec 23:46:50 | NOAA-20 | 1169 km | 0 |
+| 13 Dec 00:30:00 | NOAA-21 | 166 km | 2 (FRP 6.9 and 5.0 MW) |
+| 13 Dec 00:31:40 | Suomi NPP | 517 km | no data |
+| 13 Dec 01:27:10 | NOAA-20 | 776 km | 1 (FRP 6.2 MW) |
+| 13 Dec 02:06:40 | Suomi NPP | 1287 km | no data |
+
+FIRMS detected heat at the site in three passes: NOAA-21 on 12 Dec at 10:34 UTC
+and, in the night that followed, NOAA-21 at 00:30 and NOAA-20 at 01:28 UTC on
+13 Dec. In three other NOAA passes on 12 Dec (11:30, 12:13 and 23:46 UTC) and in
+every NOAA pass in the archive from 13 Dec, 10:15 UTC to 18 Dec, 01:33 UTC there was
+no detection within 5 km. A pass without a detection can have several reasons,
+for example cloud, smouldering below the detection threshold, a large viewing
+angle or NRT processing delay; the data do not show which applies. The Suomi NPP
+files are empty in both snapshots, so Suomi NPP passes are "no data", not "no
+detection". The 13 Dec detections are only in the second snapshot: the first one
+ended before those passes. The FIRMS NRT files have no `type` column (it exists
+only in the standard archive product), so the detections carry no
+FIRMS classification of the source; all five are flagged `daynight` D (12 Dec) or N
+(13 Dec), with confidence high (78 MW) or nominal (the others).
 
 ### 4. Pre/post-event imagery
 
