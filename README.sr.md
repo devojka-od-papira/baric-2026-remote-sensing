@@ -222,7 +222,9 @@ Nisu procena žrtava ni štete; ti podaci dolaze isključivo iz zvaničnih izvor
 Zone se mere od granice kompleksa (OSM poligon namene „Прва Искра“ i susedni
 industrijski poligoni, oko 82 ha), bez samog kompleksa, kao u planiranju namene
 prostora oko opasnih postrojenja (Seveso III, čl. 13). Drugi skup zona, oko FIRMS
-tačke požara, nalazi se u istoj tabeli.
+tačke požara, nalazi se u istoj tabeli. Zone od 500 m, 1 km i 2 km su opisne
+udaljenosti od granice kompleksa i nisu vezane ni za kakvu pretpostavku o količini
+ili vrsti materijala na lokaciji.
 
 | Zona od granice kompleksa | Zgrade | Modelovani stanovnici (HRSL) | od toga 60+ | od toga deca do 5 |
 |---|---:|---:|---:|---:|
@@ -262,19 +264,6 @@ Ograničenja:
   za analizu po Seveso pravilima potreban je zvanični plan lokacije.
 - Imena se čuvaju samo za javne objekte iz OSM-a. Imena firmi i privatnih
   ordinacija iz Overture mesta se ne čuvaju.
-
-**Ilustracija: bezbedne udaljenosti po IATG / AASTP-1.** Za klasu opasnosti 1.1,
-IATG 01.80 i NATO AASTP-1 daju udaljenost do naseljenih zgrada približno
-IBD ≈ 22,2·Q^(1/3) m (Q = neto eksplozivna masa u kg, veće količine). Količine
-ispod su samo primeri; količina uskladištena na lokaciji nije objavljena.
-Koeficijente i minimalne udaljenosti treba proveriti u važećem standardu pre
-citiranja.
-
-| Primer NEQ | IBD | Zgrade van kompleksa unutar IBD od tačke požara |
-|---:|---:|---:|
-| 10 t | ≈ 478 m | 470 |
-| 50 t | ≈ 818 m | 1.302 |
-| 100 t | ≈ 1.030 m | 1.920 |
 
 ## Izvori podataka i licence
 

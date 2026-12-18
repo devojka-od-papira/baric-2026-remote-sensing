@@ -91,16 +91,6 @@ SITE_NAME = "Прва Искра"  # OSM name of the industrial land-use polygon
 SITE_MERGE_GAP_M = 30  # closer industrial polygons join the site / bliži industrijski poligoni pripajaju se kompleksu
 DEDUP_DISTANCE_M = 75  # same facility type closer than this counts once / isti tip objekta bliži od ovoga broji se jednom
 
-# Illustration only, after IATG 01.80 / NATO AASTP-1 for hazard division 1.1:
-# inhabited building distance IBD ~ 22.2 * Q^(1/3) m, Q = net explosive quantity in kg
-# (expression for larger quantities). The quantities are EXAMPLES, not information
-# about what was stored on site.
-# SR: Samo ilustracija, prema IATG 01.80 / NATO AASTP-1 za klasu opasnosti 1.1:
-# rastojanje do naseljenih zgrada IBD ~ 22,2 * Q^(1/3) m, Q = neto eksplozivna masa u kg
-# (izraz za veće količine). Količine su PRIMERI, a ne podatak o tome šta je bilo uskladišteno.
-IATG_IBD_K = 22.2
-IATG_EXAMPLE_NEQ_KG = (10_000, 50_000, 100_000)
-
 # Overture building classes counted as residential. / Overture klase zgrada koje se broje kao stambene.
 RESIDENTIAL_CLASSES = {"house", "apartments", "residential", "houseboat",
                        "detached", "semidetached_house", "terrace", "bungalow"}
@@ -366,24 +356,6 @@ def exposure_table(z: Zones, buildings: gpd.GeoDataFrame, facilities: gpd.GeoDat
     return t
 
 
-def iatg_illustration(z: Zones, buildings: gpd.GeoDataFrame, site: shapely.Geometry,
-                      neq_kg=IATG_EXAMPLE_NEQ_KG) -> pd.DataFrame:
-    """ILLUSTRATION: buildings outside the complex within IBD = 22.2 * Q^(1/3) of the
-    reference for example quantities. Not information about actual quantities.
-
-    SR: ILUSTRACIJA: zgrade van kompleksa na rastojanju manjem od IBD = 22,2 * Q^(1/3)
-    od reference, za primere količina. Nije podatak o stvarnim količinama.
-    """
-    pts = buildings.to_crs(CRS_M).representative_point()
-    pts = pts[~pts.within(site)]
-    rows = []
-    for q in neq_kg:
-        d = IATG_IBD_K * q ** (1 / 3)
-        rows.append({"example_neq_t": q / 1000, "ibd_m": round(d),
-                     "buildings_outside_site_within_ibd": int(pts.within(z.geom.buffer(d)).sum())})
-    return pd.DataFrame(rows)
-
-
 def nearest_distances(site: shapely.Geometry, buildings: gpd.GeoDataFrame,
                       facilities: gpd.GeoDataFrame) -> pd.DataFrame:
     """Distance from the boundary of the complex to the nearest building and to the
@@ -428,12 +400,10 @@ def run(out_dir: Path | None = None, ghsl_path: str | None = None) -> dict:
     table = pd.concat([exposure_table(zones_site, ov["buildings"], facilities, ghsl_path),
                        exposure_table(zones_fire, ov["buildings"], facilities, ghsl_path)],
                       ignore_index=True)
-    iatg = iatg_illustration(zones_fire, ov["buildings"], site)
     nearest = nearest_distances(site, ov["buildings"], facilities)
 
     # Write tables and GeoJSON layers. / Upis tabela i GeoJSON slojeva.
     table.round(3).to_csv(out_dir / "baric_exposure_zones.csv", index=False)
-    iatg.to_csv(out_dir / "baric_exposure_iatg_illustration.csv", index=False)
     nearest.to_csv(out_dir / "baric_exposure_nearest.csv", index=False)
     fac = facilities.assign(distance_to_site_m=facilities.distance(site).round())
     fac.to_crs("EPSG:4326").to_file(out_dir / "baric_exposure_facilities.geojson", driver="GeoJSON")
@@ -446,7 +416,7 @@ def run(out_dir: Path | None = None, ghsl_path: str | None = None) -> dict:
         out_dir / "baric_exposure_site.geojson", driver="GeoJSON")
 
     return dict(ov=ov, det=det, center=center, site=site, facilities=facilities,
-                zones_site=zones_site, zones_fire=zones_fire, table=table, iatg=iatg,
+                zones_site=zones_site, zones_fire=zones_fire, table=table,
                 nearest=nearest, out_dir=out_dir)
 
 
@@ -456,4 +426,3 @@ if __name__ == "__main__":
     pd.set_option("display.width", 250, "display.max_columns", 40)
     print(r["table"].to_string())
     print(r["nearest"].to_string())
-    print(r["iatg"].to_string())

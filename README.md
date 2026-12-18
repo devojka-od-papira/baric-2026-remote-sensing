@@ -223,6 +223,9 @@ They are not estimates of casualties or damage, which come only from official so
 Zones are measured from the boundary of the complex (OSM land-use polygon
 „Прва Искра“ and adjacent industrial polygons, about 82 ha), excluding the complex
 itself, as in land-use planning around hazardous sites (Seveso III, Art. 13).
+The 500 m, 1 km and 2 km zones are descriptive distances from the boundary of the
+complex; they are not tied to any assumption about the quantity or type of material
+on site.
 A second set of zones around the FIRMS fire location is in the same table.
 
 | Zone from site boundary | Buildings | Modelled residents (HRSL) | of whom 60+ | of whom under 5 |
@@ -264,19 +267,6 @@ Limitations:
   buildings; a Seveso-style analysis needs the official site plan.
 - Names are kept only for OSM public facilities. Names of businesses and private
   practices from Overture places are not stored.
-
-**Illustration: IATG / AASTP-1 separation distances.** For hazard division 1.1,
-IATG 01.80 and NATO AASTP-1 give an inhabited building distance of approximately
-IBD ≈ 22.2·Q^(1/3) m (Q = net explosive quantity in kg, larger quantities). The
-quantities below are examples only; the amount stored on site has not been
-published. Coefficients and minimum distances should be checked against the
-current standard before this is cited.
-
-| Example NEQ | IBD | Buildings outside the complex within IBD of the fire location |
-|---:|---:|---:|
-| 10 t | ≈ 478 m | 470 |
-| 50 t | ≈ 818 m | 1,302 |
-| 100 t | ≈ 1,030 m | 1,920 |
 
 ## Data sources and licences
 
