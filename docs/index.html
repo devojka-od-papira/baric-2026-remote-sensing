@@ -41,6 +41,13 @@
                            transition: transform .25s cubic-bezier(.3,.7,.4,1); }
     .layers input:checked { background: var(--green); }
     .layers input:checked::after { transform: translateX(16px); }
+    /* pass legend / legenda preleta */
+    .legend { margin-top: 12px; font-size: 12px; color: var(--muted); }
+    .legend > div:first-child { color: var(--text); margin-bottom: 4px; }
+    .legend .line { display: inline-block; width: 26px; margin: 0 8px 3px 0; vertical-align: middle;
+                    border-top: 3px solid #30d158; }
+    .legend .line.no { border-top: 3px dashed rgb(150,150,150); }
+    .legend .line.unknown { border-top: 3px dotted rgba(255,255,255,0.75); }
     .actions { display: flex; gap: 8px; margin-top: 14px; }
     .actions button { flex: 1; padding: 8px 0; border: none; border-radius: 980px; cursor: pointer;
                       font: 500 13.5px/1 inherit; font-family: inherit; color: #fff;
@@ -77,10 +84,16 @@
       <label><span data-i18n="dnbr"></span><input type="checkbox" id="layer-dnbr" checked></label>
       <label><span data-i18n="osm"></span><input type="checkbox" id="layer-osm"></label>
     </div>
+    <div class="legend">
+      <div data-i18n="passLegend"></div>
+      <div><span class="line yes"></span><span data-i18n="passYes"></span></div>
+      <div><span class="line no"></span><span data-i18n="passNo"></span></div>
+      <div><span class="line unknown"></span><span data-i18n="passUnknown"></span></div>
+    </div>
     <div class="actions">
       <button id="go-globe" data-i18n="globe"></button><button id="go-baric" data-i18n="baric"></button>
     </div>
   </div>
-  <script src="main.js?v=20261218a"></script>
+  <script src="main.js?v=20261218b"></script>
 </body>
 </html>

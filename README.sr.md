@@ -14,7 +14,7 @@ događaja.
 
 | Modul | Podaci | Pitanje |
 |---|---|---|
-| `baric.passes` | CelesTrak GP elementi, SGP4 | Koji sateliti za posmatranje Zemlje su mogli da snime Barič od 12. do 20. decembra? |
+| `baric.passes`, `baric.acquisitions` | CelesTrak GP elementi, SGP4, ASF / CDSE katalozi scena | Koji sateliti za posmatranje Zemlje su mogli da snime Barič od 12. do 20. decembra i da li su Sentinel-1/2 zaista napravili snimak? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3,9 µm), MTG LI | Šta su geostacionarni senzori zabeležili tokom noći (01:30–05:30 UTC)? |
 | `baric.firms_passes` | NASA FIRMS VIIRS / MODIS NRT | U kojim preletima su detektovana aktivna žarišta, a u kojim nisu? |
 | `baric.s2_change` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
@@ -89,6 +89,33 @@ Barič bio u približnoj traci snimanja instrumenta (uzima se u obzir da Sentine
 gleda udesno i da optički senzori snimaju samo po danu).
 Izlaz: `outputs/baric_passes.csv`, `outputs/baric_passes_in_swath.csv`,
 `outputs/baric_passes.czml`.
+
+Prelet sa Baričem u zahvatu ne znači da snimak postoji: Sentinel-1 ne snima na
+svakom preletu, a scena možda još nije objavljena. `baric.acquisitions` (pokreće ga
+`baric.passes` automatski, a može i zasebno) poredi svaki Sentinel-1 / Sentinel-2
+prelet sa katalozima scena u `archive/catalog/` i dodaje kolone `acquired` (`yes` /
+`no` / `unknown`), `scene_id` i `catalog`. `unknown` znači da nijedan katalog ne
+pokriva vreme preleta (uključujući 24 h pre preuzimanja, zbog scena koje još nisu
+objavljene); VIIRS preleti su ovde uvek `unknown`, a obrađuje ih
+`baric.firms_passes`. Pregledač za svaki Sentinel-1/2 prelet crta kratak segment:
+puna linija ako scena postoji u katalogu, siva isprekidana ako je nema, bela
+tačkasta ako se ne zna.
+
+```bash
+python -m baric.acquisitions outputs/ archive/catalog/ docs/data/
+```
+
+Primer: Sentinel-1D je preleteo 12. 12. u 04:54:10 UTC sa Baričem 347 km od
+nadira, tik unutar približnog IW zahvata koji koristi `baric.passes`, ali nijedna
+scena ne pokriva Barič. ASF pretrage od 18. 12. 2026.
+(`archive/catalog/2026-12-18T1106Z/`) pokazuju da je Sentinel-1D na toj orbiti
+(relativna orbita 51) snimao IW scene, ali je istočna ivica obuhvata najbliže scene
+(`S1D_IW_SLC__1SDV_20261212T045355_..._1990`) oko 18 km zapadno od Bariča, a nijedan
+Sentinel-1 proizvod od 12. 12. ne sadrži lokaciju. Granice zahvata u `baric.passes`
+su približne, što je najvažnije za prelete blizu ivice zahvata. Prva
+Sentinel-1 scena posle događaja je S1C od 13. 12. u 04:45 UTC. Sentinel-1D 15. 12.
+(16:25 UTC) i Sentinel-1A 16. 12. (16:38 UTC) takođe su imali Barič u zahvatu bez
+scene; svi Sentinel-2 preleti od 13. do 16. 12. imaju scenu.
 
 ### 2. Geostacionarna osmatranja (EUMETSAT)
 

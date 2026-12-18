@@ -14,7 +14,7 @@ the event.
 
 | Module | Data | Question |
 |---|---|---|
-| `baric.passes` | CelesTrak GP elements, SGP4 | Which Earth observation satellites could image Barič between 12 and 20 December? |
+| `baric.passes`, `baric.acquisitions` | CelesTrak GP elements, SGP4, ASF / CDSE scene catalogues | Which Earth observation satellites could image Barič between 12 and 20 December, and did Sentinel-1/2 actually record a scene? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3.9 µm), MTG LI | What did geostationary sensors record during the night (01:30–05:30 UTC)? |
 | `baric.firms_passes` | NASA FIRMS VIIRS / MODIS NRT | In which passes were active fires detected, and in which not? |
 | `baric.s2_change` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
@@ -89,6 +89,33 @@ the approximate instrument swath (Sentinel-1 right-looking geometry and daylight
 for optical sensors are taken into account).
 Outputs: `outputs/baric_passes.csv`, `outputs/baric_passes_in_swath.csv`,
 `outputs/baric_passes.czml`.
+
+A pass with Barič in the swath does not mean that a scene exists: Sentinel-1 does
+not record on every pass, and a scene may not yet be published.
+`baric.acquisitions` (run automatically by `baric.passes`, or on its own) compares
+every Sentinel-1 / Sentinel-2 pass with the scene catalogues in `archive/catalog/`
+and adds the columns `acquired` (`yes` / `no` / `unknown`), `scene_id` and
+`catalog`. `unknown` means that no catalogue covers the pass time (including the
+24 h before retrieval, for scenes not yet published); VIIRS passes are always
+`unknown` here and are covered by `baric.firms_passes`. The viewer draws a short
+segment for each Sentinel-1/2 pass: solid for a catalogued scene, dashed grey for
+none, dotted white for unknown.
+
+```bash
+python -m baric.acquisitions outputs/ archive/catalog/ docs/data/
+```
+
+Example: Sentinel-1D passed on 12 Dec at 04:54:10 UTC with Barič 347 km from
+nadir, just inside the approximate IW swath used by `baric.passes`, but no scene
+covers Barič. ASF searches on 18 Dec 2026 (`archive/catalog/2026-12-18T1106Z/`)
+show that Sentinel-1D did record IW scenes on that orbit (relative orbit 51), but
+the eastern edge of the nearest scene footprint
+(`S1D_IW_SLC__1SDV_20261212T045355_..._1990`) lies about 18 km west of Barič, and
+no Sentinel-1 product of 12 Dec contains the site. The swath limits in
+`baric.passes` are approximate, which matters most for passes near a swath edge.
+The first post-event Sentinel-1 scene is S1C on 13 Dec, 04:45 UTC. Sentinel-1D on
+15 Dec (16:25 UTC) and Sentinel-1A on 16 Dec (16:38 UTC) were also in the swath
+without a scene; every Sentinel-2 pass from 13 to 16 Dec has a scene.
 
 ### 2. Geostationary observations (EUMETSAT)
 
