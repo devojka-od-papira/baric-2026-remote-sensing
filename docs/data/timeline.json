@@ -1,0 +1,693 @@
+{
+ "reference": {
+  "time_utc": "2026-12-12T02:38:00Z",
+  "en": "Reported time of the event (approx.)",
+  "sr": "Prijavljeno vreme događaja (približno)"
+ },
+ "note": {
+  "en": "What each sensor recorded and when; times in UTC. Not an interpretation of cause.",
+  "sr": "Šta je koji senzor zabeležio i kada; vremena u UTC. Nije tumačenje uzroka."
+ },
+ "lanes": [
+  {
+   "id": "reported",
+   "en": "Reported",
+   "sr": "Prijavljeno"
+  },
+  {
+   "id": "MTG LI",
+   "en": "MTG LI flashes",
+   "sr": "MTG LI bljeskovi"
+  },
+  {
+   "id": "SEVIRI",
+   "en": "SEVIRI 3.9 µm",
+   "sr": "SEVIRI 3,9 µm"
+  },
+  {
+   "id": "VIIRS",
+   "en": "VIIRS / FIRMS",
+   "sr": "VIIRS / FIRMS"
+  },
+  {
+   "id": "Sentinel-1",
+   "en": "Sentinel-1 SAR",
+   "sr": "Sentinel-1 SAR"
+  },
+  {
+   "id": "Sentinel-2",
+   "en": "Sentinel-2 MSI",
+   "sr": "Sentinel-2 MSI"
+  }
+ ],
+ "kinds": {
+  "detection": {
+   "en": "detection",
+   "sr": "detekcija"
+  },
+  "no_detection": {
+   "en": "no detection",
+   "sr": "bez detekcije"
+  },
+  "acquisition": {
+   "en": "acquisition",
+   "sr": "snimak"
+  },
+  "reported": {
+   "en": "reported time",
+   "sr": "prijavljeno vreme"
+  }
+ },
+ "items": [
+  {
+   "start": "2026-12-01T04:45:30Z",
+   "end": "2026-12-01T04:45:57Z",
+   "lane": "Sentinel-1",
+   "kind": "acquisition",
+   "instrument": "Sentinel-1C SAR IW",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-01T09:33:41.025Z",
+   "end": "2026-12-01T09:43:41.025Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2C MSI",
+   "value": 4.0,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-02T16:32:38Z",
+   "end": "2026-12-02T16:33:05Z",
+   "lane": "Sentinel-1",
+   "kind": "acquisition",
+   "instrument": "Sentinel-1C SAR IW",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-03T09:33:01.024Z",
+   "end": "2026-12-03T09:43:01.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2A MSI",
+   "value": 90.9,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-04T09:44:01.025Z",
+   "end": "2026-12-04T09:54:01.025Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2C MSI",
+   "value": 100.0,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-06T09:33:09.024Z",
+   "end": "2026-12-06T09:43:09.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2B MSI",
+   "value": 100.0,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-06T09:43:11.024Z",
+   "end": "2026-12-06T09:53:11.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2A MSI",
+   "value": 100.0,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-07T04:45:43Z",
+   "end": "2026-12-07T04:46:10Z",
+   "lane": "Sentinel-1",
+   "kind": "acquisition",
+   "instrument": "Sentinel-1D SAR IW",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-08T16:33:00Z",
+   "end": "2026-12-08T16:33:28Z",
+   "lane": "Sentinel-1",
+   "kind": "acquisition",
+   "instrument": "Sentinel-1D SAR IW",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-09T09:43:19.024Z",
+   "end": "2026-12-09T09:53:19.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2B MSI",
+   "value": 21.1,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-11T09:34:11.025Z",
+   "end": "2026-12-11T09:44:11.025Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2C MSI",
+   "value": 100.0,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-12T01:39:30Z",
+   "end": "2026-12-12T01:41:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 13.91,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T01:54:30Z",
+   "end": "2026-12-12T01:56:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 11.83,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T02:09:30Z",
+   "end": "2026-12-12T02:11:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 12.15,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T02:14:00Z",
+   "end": "2026-12-12T02:15:00Z",
+   "lane": "reported",
+   "kind": "reported",
+   "instrument": "Ministry of Interior via Novosti, 12 Dec 2026",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-12T02:24:30Z",
+   "end": "2026-12-12T02:26:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 9.03,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T02:38:00Z",
+   "end": "2026-12-12T02:53:00Z",
+   "lane": "reported",
+   "kind": "reported",
+   "instrument": "Seismological Survey of Serbia, 12 Dec 2026",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-12T02:40:37Z",
+   "end": "2026-12-12T02:40:38Z",
+   "lane": "reported",
+   "kind": "reported",
+   "instrument": "Seismological Survey of Serbia, 12 Dec 2026",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-12T02:40:37Z",
+   "end": "2026-12-12T02:40:40.074Z",
+   "lane": "MTG LI",
+   "kind": "detection",
+   "instrument": "Meteosat-12 LI",
+   "value": 5328.0,
+   "unit": "mW/m²/sr"
+  },
+  {
+   "start": "2026-12-12T02:40:40Z",
+   "end": "2026-12-12T02:40:40.108Z",
+   "lane": "MTG LI",
+   "kind": "detection",
+   "instrument": "Meteosat-12 LI",
+   "value": 7.0,
+   "unit": "mW/m²/sr"
+  },
+  {
+   "start": "2026-12-12T02:40:59Z",
+   "end": "2026-12-12T02:41:00Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 75.8,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T02:42:20Z",
+   "end": "2026-12-12T02:42:20.018Z",
+   "lane": "MTG LI",
+   "kind": "detection",
+   "instrument": "Meteosat-12 LI",
+   "value": 528.0,
+   "unit": "mW/m²/sr"
+  },
+  {
+   "start": "2026-12-12T02:44:22Z",
+   "end": "2026-12-12T02:44:25.033Z",
+   "lane": "MTG LI",
+   "kind": "detection",
+   "instrument": "Meteosat-12 LI",
+   "value": 413.0,
+   "unit": "mW/m²/sr"
+  },
+  {
+   "start": "2026-12-12T02:44:26Z",
+   "end": "2026-12-12T02:44:26.593Z",
+   "lane": "MTG LI",
+   "kind": "detection",
+   "instrument": "Meteosat-12 LI",
+   "value": 15.0,
+   "unit": "mW/m²/sr"
+  },
+  {
+   "start": "2026-12-12T02:54:30Z",
+   "end": "2026-12-12T02:56:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 16.34,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T03:09:30Z",
+   "end": "2026-12-12T03:11:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 29.11,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T03:24:30Z",
+   "end": "2026-12-12T03:26:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 11.06,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T03:39:30Z",
+   "end": "2026-12-12T03:41:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 9.28,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T03:54:30Z",
+   "end": "2026-12-12T03:56:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 20.56,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T04:09:30Z",
+   "end": "2026-12-12T04:11:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 10.17,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T04:24:30Z",
+   "end": "2026-12-12T04:26:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": 0.0,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T04:39:30Z",
+   "end": "2026-12-12T04:41:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": -3.82,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T04:54:30Z",
+   "end": "2026-12-12T04:56:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": -1.11,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T05:09:30Z",
+   "end": "2026-12-12T05:11:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": -7.46,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T05:24:30Z",
+   "end": "2026-12-12T05:26:30Z",
+   "lane": "SEVIRI",
+   "kind": "acquisition",
+   "instrument": "SEVIRI 3.9 µm",
+   "value": -3.16,
+   "unit": "K"
+  },
+  {
+   "start": "2026-12-12T10:32:40Z",
+   "end": "2026-12-12T10:34:40Z",
+   "lane": "VIIRS",
+   "kind": "detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": 78.3,
+   "unit": "MW (max FRP)"
+  },
+  {
+   "start": "2026-12-12T11:29:50Z",
+   "end": "2026-12-12T11:31:50Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-12T12:12:50Z",
+   "end": "2026-12-12T12:14:50Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-12T23:45:50Z",
+   "end": "2026-12-12T23:47:50Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-13T00:29:00Z",
+   "end": "2026-12-13T00:31:00Z",
+   "lane": "VIIRS",
+   "kind": "detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": 6.9,
+   "unit": "MW (max FRP)"
+  },
+  {
+   "start": "2026-12-13T01:26:10Z",
+   "end": "2026-12-13T01:28:10Z",
+   "lane": "VIIRS",
+   "kind": "detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": 6.21,
+   "unit": "MW (max FRP)"
+  },
+  {
+   "start": "2026-12-13T04:45:36Z",
+   "end": "2026-12-13T04:46:03Z",
+   "lane": "Sentinel-1",
+   "kind": "acquisition",
+   "instrument": "Sentinel-1C SAR IW",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-13T09:33:21.024Z",
+   "end": "2026-12-13T09:43:21.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2A MSI",
+   "value": 19.5,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-13T10:14:00Z",
+   "end": "2026-12-13T10:16:00Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-13T11:11:00Z",
+   "end": "2026-12-13T11:13:00Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-13T11:53:50Z",
+   "end": "2026-12-13T11:55:50Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-13T12:51:30Z",
+   "end": "2026-12-13T12:53:30Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T00:10:10Z",
+   "end": "2026-12-14T00:12:10Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T01:07:30Z",
+   "end": "2026-12-14T01:09:30Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T01:50:00Z",
+   "end": "2026-12-14T01:52:00Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T09:44:11.025Z",
+   "end": "2026-12-14T09:54:11.025Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2C MSI",
+   "value": 51.4,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-14T10:52:20Z",
+   "end": "2026-12-14T10:54:20Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T11:35:00Z",
+   "end": "2026-12-14T11:37:00Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T12:32:40Z",
+   "end": "2026-12-14T12:34:40Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T16:32:38Z",
+   "end": "2026-12-14T16:33:05Z",
+   "lane": "Sentinel-1",
+   "kind": "acquisition",
+   "instrument": "Sentinel-1C SAR IW",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-14T23:51:20Z",
+   "end": "2026-12-14T23:53:20Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-15T00:48:50Z",
+   "end": "2026-12-15T00:50:50Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-15T01:31:20Z",
+   "end": "2026-12-15T01:33:20Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-15T10:33:40Z",
+   "end": "2026-12-15T10:35:40Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-15T11:16:10Z",
+   "end": "2026-12-15T11:18:10Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-15T12:13:40Z",
+   "end": "2026-12-15T12:15:40Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-15T23:32:20Z",
+   "end": "2026-12-15T23:34:20Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-16T00:30:00Z",
+   "end": "2026-12-16T00:32:00Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-16T01:12:40Z",
+   "end": "2026-12-16T01:14:40Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-16T09:33:19.024Z",
+   "end": "2026-12-16T09:43:19.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2B MSI",
+   "value": 56.6,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-16T09:43:21.024Z",
+   "end": "2026-12-16T09:53:21.024Z",
+   "lane": "Sentinel-2",
+   "kind": "acquisition",
+   "instrument": "Sentinel-2A MSI",
+   "value": 49.1,
+   "unit": "% cloud (tile)"
+  },
+  {
+   "start": "2026-12-16T10:15:10Z",
+   "end": "2026-12-16T10:17:10Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-16T10:57:30Z",
+   "end": "2026-12-16T10:59:30Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-16T11:54:50Z",
+   "end": "2026-12-16T11:56:50Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 20 (JPSS-1) VIIRS",
+   "value": null,
+   "unit": ""
+  },
+  {
+   "start": "2026-12-16T12:38:00Z",
+   "end": "2026-12-16T12:40:00Z",
+   "lane": "VIIRS",
+   "kind": "no_detection",
+   "instrument": "NOAA 21 (JPSS-2) VIIRS",
+   "value": null,
+   "unit": ""
+  }
+ ]
+}

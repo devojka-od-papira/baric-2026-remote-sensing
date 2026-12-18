@@ -21,6 +21,7 @@ događaja.
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC preko ASF HyP3 | Gde je pala interferometrijska koherencija? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC preko ASF HyP3 | Da li se radarsko povratno rasejanje promenilo na lokaciji? |
 | `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL stanovništvo, Copernicus DEM | Šta se nalazilo i ko je živeo na 500 m, 1 km i 2 km od kompleksa? |
+| `baric.timeline` | Izlazi svih modula iznad | Šta je koji senzor zabeležio i kada (UTC, sa nesigurnošću)? |
 | `docs/` | Sve navedeno | 3D prikaz na globusu |
 
 ## Struktura repozitorijuma
@@ -343,6 +344,34 @@ Ograničenja:
   za analizu po Seveso pravilima potreban je zvanični plan lokacije.
 - Imena se čuvaju samo za javne objekte iz OSM-a. Imena firmi i privatnih
   ordinacija iz Overture mesta se ne čuvaju.
+
+### 7. Vremenska traka
+
+```bash
+python -m baric.timeline outputs/ docs/data/
+```
+
+Skuplja postojeće izlaze u jednu tabelu opažanja u UTC
+(`outputs/baric_timeline.csv`), sliku (`outputs/baric_timeline.png`) i sloj za
+pregledač (`docs/data/timeline.json`, natpisi na EN i SR, prikazano na vremenskoj
+traci pregledača). Ništa ne preuzima i ne pokreće analize ponovo; izvor čiji ulaz ne
+postoji (na primer FCI, koji još nije analiziran) preskače se uz upozorenje. Kolone:
+`start_utc`, `end_utc` (ISO 8601, Z), `start_local` (CET, samo radi orijentacije),
+`source`, `instrument`, `kind` (`detection` / `no_detection` / `acquisition` /
+`reported`), `value`, `unit`, `distance_km`, `time_source`, `note`. Redovi kažu šta je
+senzor zabeležio i kada, a ne zašto; SEVIRI ciklusi su navedeni kao snimci sa
+izmerenom anomalijom na 3,9 µm, bez praga detekcije.
+
+![Vremenska traka](outputs/baric_timeline.png)
+
+Svako opažanje je interval čija širina je nesigurnost vremena, a ona se razlikuje po
+izvoru: prijavljena vremena obuhvataju preciznost sa kojom su data (minut za 02:14 i
+02:38 UTC, sekunda za 02:40:37 UTC, 15 min za prijavljenu seriju); LI bljeskovi
+obuhvataju početak (na 1 s) i trajanje; SEVIRI za ciklus sa najvećim signalom daje
+vreme linije iz fajla (02:40:59 UTC), a za ostale procenu (početak ciklusa +
+9,5–11,5 min); VIIRS preleti su predviđena vremena ±1 min (preleti van FIRMS arhive
+su izostavljeni); Sentinel-1 scene koriste početak i kraj iz kataloga; Sentinel-2
+koristi početak niza snimanja plus do 10 min dok se ne snimi lokacija.
 
 ## Izvori podataka i licence
 

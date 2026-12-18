@@ -29,6 +29,7 @@ const TEXT = {
                         `tačan položaj, veličina i temperatura izvora se ne mogu odrediti. Snimak je na 15 minuta. ` +
                         `Signal ne govori ništa o uzroku.<br>Anomalija po ciklusu (K): ` +
                         p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
+    timelineLegend: "Vremenska traka (dole, UTC): narandžasto = detekcija, plavo = snimak, belo = prijavljeno vreme.",
     passLegend: "Sentinel-1/2 preleti sa Baričem u zahvatu:",
     passYes: "scena postoji u katalogu",
     passNo: "scene nema u katalogu (prelet ≠ snimak)",
@@ -63,6 +64,7 @@ const TEXT = {
                         `its exact position, size and temperature cannot be determined. Images come every 15 minutes. ` +
                         `The signal says nothing about the cause.<br>Anomaly per cycle (K): ` +
                         p.series.map(([t, a]) => `${t} ${a === null ? "–" : (a > 0 ? "+" : "") + a}`).join(", "),
+    timelineLegend: "Timeline (bottom, UTC): orange = detection, blue = acquisition, white = reported time.",
     passLegend: "Sentinel-1/2 passes with Barič in the swath:",
     passYes: "scene in the catalogue",
     passNo: "no scene in the catalogue (pass ≠ acquisition)",
@@ -143,10 +145,51 @@ const flyGlobe = () =>
 // SR: Putanje satelita i spiskovi preleta (baric.passes); kratki segmenti označavaju
 // Sentinel-1/2 prelete, sa stilom prema tome da li katalog ima scenu (baric.acquisitions, vidi legendu).
 const sats = Cesium.CzmlDataSource.load("data/baric_passes.czml");
-viewer.dataSources.add(sats).then((ds) => {
+const satsAdded = viewer.dataSources.add(sats).then((ds) => {
   viewer.clockTrackedDataSource = ds; // CZML clock (12-21 Dec), not now / sat iz CZML-a, ne trenutno vreme
   viewer.timeline.zoomTo(ds.clock.startTime, ds.clock.stopTime);
+  return ds;
 });
+
+// Observation timeline (baric.timeline): each observation as a highlighted range on the
+// Cesium timeline, zoomed to cover all items and the CZML clock. Short intervals are
+// widened to 1/300 of the visible span so they stay visible.
+// SR: Vremenska traka opažanja (baric.timeline): svako opažanje kao istaknut opseg na
+// Cesium traci, uvećanoj tako da obuhvati sve stavke i CZML sat. Kratki intervali se
+// proširuju na 1/300 vidljivog raspona da bi ostali vidljivi.
+const TIMELINE_COLORS = { detection: "#f47230", no_detection: "rgba(244,114,48,0.35)",
+                          acquisition: "#257de0", reported: "#ffffff" };
+Promise.all([fetch("data/timeline.json").then((r) => r.json()), satsAdded]).then(([{ items }, ds]) => {
+  const J = Cesium.JulianDate;
+  let first = ds.clock.startTime, last = ds.clock.stopTime;
+  for (const it of items) {
+    const s = J.fromIso8601(it.start), e = J.fromIso8601(it.end);
+    if (J.lessThan(s, first)) first = s;
+    if (J.greaterThan(e, last)) last = e;
+  }
+  // The time bar cannot show times outside the clock range, so the clock range is widened
+  // to the observations (1 Dec on); the current time stays at the CZML start (12 Dec) and
+  // satellites are shown only within their CZML availability. Tracking is switched off so
+  // the viewer does not reset the range to the CZML clock.
+  // SR: Traka ne može da prikaže vreme van opsega sata, pa se opseg proširuje na opažanja
+  // (od 1. 12.); trenutno vreme ostaje na početku CZML-a (12. 12.), a sateliti se prikazuju
+  // samo u svom CZML intervalu. Praćenje se isključuje da pregledač ne bi vratio opseg.
+  first = J.fromIso8601(J.toIso8601(first).slice(0, 10) + "T00:00:00Z");  // start of that UTC day / početak tog UTC dana
+  viewer.clockTrackedDataSource = undefined;
+  viewer.clock.startTime = first.clone();
+  viewer.clock.stopTime = last.clone();
+  viewer.timeline.zoomTo(first, last);
+  const minSeconds = J.secondsDifference(last, first) / 300;
+  for (const it of items) {
+    const start = Cesium.JulianDate.fromIso8601(it.start);
+    let stop = Cesium.JulianDate.fromIso8601(it.end);
+    const minStop = Cesium.JulianDate.addSeconds(start, minSeconds, new Cesium.JulianDate());
+    if (Cesium.JulianDate.lessThan(stop, minStop)) stop = minStop;
+    viewer.timeline.addHighlightRange(Cesium.Color.fromCssColorString(TIMELINE_COLORS[it.kind]), 6,
+                                      it.kind === "reported" ? 6 : 0).setRange(start, stop);
+  }
+  viewer.timeline.zoomTo(first, last);  // redraw with the ranges / ponovno crtanje sa opsezima
+}).catch((err) => console.warn("Timeline layer not shown (run: python -m baric.timeline outputs/ docs/data/):", err));
 
 // FIRMS fire detections from the archived NRT files. / FIRMS žarišta iz arhiviranih NRT fajlova.
 const firms = Cesium.GeoJsonDataSource.load("data/firms_baric.geojson", { markerSymbol: "fire" })
