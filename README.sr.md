@@ -17,7 +17,7 @@ događaja.
 | `baric.passes` | CelesTrak GP elementi, SGP4 | Koji sateliti za posmatranje Zemlje su mogli da snime Barič od 12. do 20. decembra? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3,9 µm), MTG LI | Šta su geostacionarni senzori zabeležili tokom noći (01:30–05:30 UTC)? |
 | `baric.firms_passes` | NASA FIRMS VIIRS / MODIS NRT | U kojim preletima su detektovana aktivna žarišta, a u kojim nisu? |
-| `baric.s2_burn` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
+| `baric.s2_change` | Sentinel-2 L2A | Gde se površina promenila (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC preko ASF HyP3 | Gde je pala interferometrijska koherencija? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC preko ASF HyP3 | Da li se radarsko povratno rasejanje promenilo na lokaciji? |
 | `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL stanovništvo, Copernicus DEM | Šta se nalazilo i ko je živeo na 500 m, 1 km i 2 km od kompleksa? |
@@ -108,9 +108,22 @@ aktivnosti bliže od 412 km (najbliža je bila iznad Jadrana), pa bljeskovi
 verovatno nisu munje i u skladu su sa eksplozijom ili požarom. Odstupanje od ~8 km
 je reda veličine jednog LI piksela na ovoj geografskoj širini. Paralaksa ga ne
 objašnjava: ispravka za izvor na tlu postavljen na visinu vrha oblaka pomerila bi
-tačku ka severoistoku, dalje od fabrike (oko 11 km za visinu od 5 km). Prozor
-analize počinje u 01:30 UTC, pola sata pre prvih prijavljenih eksplozija (nešto
-posle 03:00 po lokalnom vremenu).
+tačku ka severoistoku, dalje od fabrike (oko 11 km za visinu od 5 km).
+
+Prijavljeno vreme događaja (`baric.EVENT_REPORTED_UTC`): to su vremena iz javnih
+saopštenja, a ne vremena utvrđena ovom analizom (izvorima pristupljeno
+18. 12. 2026). Republički seizmološki zavod
+[saopštio je](https://www.seismo.gov.rs/Eksplozija.pdf) da je zabeleženo više od
+deset detonacija u 15 minuta počev od 02:38 UTC (03:38 po lokalnom vremenu), a
+najjača u 02:40:37 UTC (03:40:37 po lokalnom vremenu). MUP je
+[naveo](https://www.novosti.rs/drustvo/vesti/1680015/zvanicno-oglasio-mup-eksploziji-namenskoj-prva-iskra-baric) da je Gradska
+vatrogasno-spasilačka brigada prvu prijavu eksplozije primila u 02:14 UTC (03:14 po
+lokalnom vremenu); to je vreme poziva, a ne eksplozije. Mediji, prema svedočenjima
+građana, navode oko 02:30 UTC (03:30 po lokalnom vremenu). Repozitorijum koristi
+02:38 UTC kao približno referentno vreme. Prvi LI bljesak (02:40:37 UTC) pada u istu
+sekundu kao najjača prijavljena detonacija; prijavljeno vreme je dato na sekundu, a
+nije navedeno da li je to vreme nastanka ili dolaska talasa do stanice. Prozor
+analize počinje u 01:30 UTC, pre svih prijavljenih vremena.
 
 ### 3. Aktivna žarišta (FIRMS)
 
@@ -216,22 +229,27 @@ i posle potiču sa dva satelita (S1D, S1C); zone preklapanja i senke nisu maskir
 jedan par po putanji ne daje procenu uobičajene promene iz nedelje u nedelju na samoj
 lokaciji.
 
-**Sentinel-2 dNBR**
+**Spektralna promena (dNBR), Sentinel-2**
 
 ```bash
-python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24
-python -m baric.s2_burn data/s2 outputs - 2026-11-21     # kontrola sa drugim datumom pre događaja
+python -m baric.s2_change data/s2 outputs docs/data 2026-11-24
+python -m baric.s2_change data/s2 outputs - 2026-11-21     # kontrola sa drugim datumom pre događaja
 ```
 
 Ulaz: izvozi iz Copernicus Browser-a `data/s2/baric_<datum>_raw.zip`. Scena od
 1. 12. je 86% pod snegom i ne koristi se. Najjači dNBR (0,93–0,98) je na
 44,6558° N, 20,2632° E, uz istočni deo kompleksa, sa oko 2,3 ha kontinualno iznad
-0,27 (USGS: umerena jačina). Lokacija je ista za oba datuma pre događaja.
+dNBR 0,27. Lokacija je ista za oba datuma pre događaja. Rezultat se opisuje kao
+spektralna promena, a ne kao opožarena površina: klase težine požara (npr. USGS)
+kalibrisane su za vegetacione požare, a na industrijskom kompleksu i u selu u
+decembru dNBR menjaju i krhotine, čađ, uklonjeni krovovi i vlaga. dNBR na izgrađenoj
+površini nije mera težine požara. `baric.s2_burn` ostaje kao alias za
+`baric.s2_change` radi starijih komandi.
 
 ### 5. 3D pregledač
 
 `docs/` je CesiumJS pregledač koji prikazuje putanje satelita iz CZML fajla, FIRMS
-detekcije, MTG LI bljeskove, SEVIRI piksel sa toplotnim signalom na 3,9 µm (obris celog piksela), pad koherencije Sentinel-1 i Sentinel-2 dNBR.
+detekcije, MTG LI bljeskove, SEVIRI piksel sa toplotnim signalom na 3,9 µm (obris celog piksela), pad koherencije Sentinel-1 i spektralnu promenu Sentinel-2 (dNBR).
 Interfejs je dostupan na srpskom i engleskom (prekidač u panelu, ili `?lang=sr` /
 `?lang=en` u adresi).
 
@@ -256,7 +274,9 @@ Nisu procena žrtava ni štete; ti podaci dolaze isključivo iz zvaničnih izvor
 Zone se mere od granice kompleksa (OSM poligon namene „Прва Искра“ i susedni
 industrijski poligoni, oko 82 ha), bez samog kompleksa, kao u planiranju namene
 prostora oko opasnih postrojenja (Seveso III, čl. 13). Drugi skup zona, oko FIRMS
-tačke požara, nalazi se u istoj tabeli.
+tačke požara, nalazi se u istoj tabeli. Zone od 500 m, 1 km i 2 km su opisne
+udaljenosti od granice kompleksa i nisu vezane ni za kakvu pretpostavku o količini
+ili vrsti materijala na lokaciji.
 
 | Zona od granice kompleksa | Zgrade | Modelovani stanovnici (HRSL) | od toga 60+ | od toga deca do 5 |
 |---|---:|---:|---:|---:|
@@ -296,19 +316,6 @@ Ograničenja:
   za analizu po Seveso pravilima potreban je zvanični plan lokacije.
 - Imena se čuvaju samo za javne objekte iz OSM-a. Imena firmi i privatnih
   ordinacija iz Overture mesta se ne čuvaju.
-
-**Ilustracija: bezbedne udaljenosti po IATG / AASTP-1.** Za klasu opasnosti 1.1,
-IATG 01.80 i NATO AASTP-1 daju udaljenost do naseljenih zgrada približno
-IBD ≈ 22,2·Q^(1/3) m (Q = neto eksplozivna masa u kg, veće količine). Količine
-ispod su samo primeri; količina uskladištena na lokaciji nije objavljena.
-Koeficijente i minimalne udaljenosti treba proveriti u važećem standardu pre
-citiranja.
-
-| Primer NEQ | IBD | Zgrade van kompleksa unutar IBD od tačke požara |
-|---:|---:|---:|
-| 10 t | ≈ 478 m | 470 |
-| 50 t | ≈ 818 m | 1.302 |
-| 100 t | ≈ 1.030 m | 1.920 |
 
 ## Izvori podataka i licence
 

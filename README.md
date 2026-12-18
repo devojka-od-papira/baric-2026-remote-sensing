@@ -17,7 +17,7 @@ the event.
 | `baric.passes` | CelesTrak GP elements, SGP4 | Which Earth observation satellites could image Barič between 12 and 20 December? |
 | `baric.meteosat` | EUMETSAT SEVIRI / FCI (3.9 µm), MTG LI | What did geostationary sensors record during the night (01:30–05:30 UTC)? |
 | `baric.firms_passes` | NASA FIRMS VIIRS / MODIS NRT | In which passes were active fires detected, and in which not? |
-| `baric.s2_burn` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
+| `baric.s2_change` | Sentinel-2 L2A | Where did the surface change (dNBR)? |
 | `baric.hyp3_jobs`, `baric.coherence` | Sentinel-1 SLC via ASF HyP3 | Where did interferometric coherence drop? |
 | `baric.hyp3_jobs`, `baric.rtc_change` | Sentinel-1 RTC via ASF HyP3 | Did radar backscatter change at the site? |
 | `baric.exposure`, `baric.exposure_maps` | Overture Maps (OSM, Microsoft), HRSL population, Copernicus DEM | What stood and who lived within 500 m, 1 km and 2 km of the complex? |
@@ -108,9 +108,22 @@ recorded within 412 km that night (the nearest was over the Adriatic), so the
 flashes are unlikely to be lightning and are consistent with an explosion or fire.
 The ~8 km offset is of the order of one LI pixel at this latitude. Parallax does
 not explain it: correcting a ground source placed at cloud-top height would move
-it north-east, away from the plant (about 11 km for 5 km height). The analysis
-window starts at 01:30 UTC, half an hour before the first reported explosions
-(shortly after 03:00 local time).
+it north-east, away from the plant (about 11 km for 5 km height).
+
+Reported time of the event (`baric.EVENT_REPORTED_UTC`): these are times taken from
+public statements, not times established by this analysis (sources accessed
+18 Dec 2026). The Seismological Survey of Serbia
+[reported](https://www.seismo.gov.rs/Eksplozija.pdf) more than ten detonations
+within 15 minutes starting from 02:38 UTC (03:38 local time), the strongest at
+02:40:37 UTC (03:40:37 local). The Ministry of Interior
+[reported](https://www.novosti.rs/drustvo/vesti/1680015/zvanicno-oglasio-mup-eksploziji-namenskoj-prva-iskra-baric) that the Belgrade fire
+brigade received the first call about an explosion at 02:14 UTC (03:14 local);
+that is the time of the call, not of the explosion. Media citing residents give
+about 02:30 UTC (03:30 local). The repository uses 02:38 UTC as the approximate
+reference time. The first LI flash (02:40:37 UTC) falls in the same second as the
+strongest reported detonation; the reported time is given to the second and its
+exact definition (origin time or arrival at a station) is not stated. The analysis
+window starts at 01:30 UTC, before all of the reported times.
 
 ### 3. Active fires (FIRMS)
 
@@ -218,23 +231,27 @@ other). Pre and post scenes come from two satellites (S1D, S1C); layover and sha
 are not masked; one pair per track gives no estimate of normal week-to-week change at
 the site itself.
 
-**Sentinel-2 dNBR**
+**Spectral change (dNBR), Sentinel-2**
 
 ```bash
-python -m baric.s2_burn data/s2 outputs docs/data 2026-11-24
-python -m baric.s2_burn data/s2 outputs - 2026-11-21     # control with a second pre-event date
+python -m baric.s2_change data/s2 outputs docs/data 2026-11-24
+python -m baric.s2_change data/s2 outputs - 2026-11-21     # control with a second pre-event date
 ```
 
 Input: Copernicus Browser exports `data/s2/baric_<date>_raw.zip`. The 1 Dec scene
 is 86% snow-covered and is not used. The strongest dNBR (0.93–0.98) is at
 44.6558° N, 20.2632° E, along the eastern part of the complex, with about 2.3 ha
-continuously above 0.27 (USGS moderate severity). The location is the same for
-both pre-event dates.
+continuously above dNBR 0.27. The location is the same for both pre-event dates.
+The result is described as spectral change, not as burned area: burn-severity
+classes (such as USGS) are calibrated for vegetation fires, while on an industrial
+site and in a village in December dNBR is also changed by debris, soot, removed
+roofs and moisture. dNBR on built-up land is not a measure of fire severity.
+`baric.s2_burn` remains as an alias of `baric.s2_change` for older commands.
 
 ### 5. 3D viewer
 
 `docs/` is a CesiumJS viewer showing satellite tracks from the CZML file, FIRMS
-detections, MTG LI flashes, the SEVIRI 3.9 µm hot pixel (whole pixel footprint), Sentinel-1 coherence loss and Sentinel-2 dNBR. The
+detections, MTG LI flashes, the SEVIRI 3.9 µm hot pixel (whole pixel footprint), Sentinel-1 coherence loss and Sentinel-2 spectral change (dNBR). The
 interface is available in English and Serbian (toggle in the panel, or `?lang=en`
 / `?lang=sr` in the URL).
 
@@ -259,6 +276,9 @@ They are not estimates of casualties or damage, which come only from official so
 Zones are measured from the boundary of the complex (OSM land-use polygon
 „Прва Искра“ and adjacent industrial polygons, about 82 ha), excluding the complex
 itself, as in land-use planning around hazardous sites (Seveso III, Art. 13).
+The 500 m, 1 km and 2 km zones are descriptive distances from the boundary of the
+complex; they are not tied to any assumption about the quantity or type of material
+on site.
 A second set of zones around the FIRMS fire location is in the same table.
 
 | Zone from site boundary | Buildings | Modelled residents (HRSL) | of whom 60+ | of whom under 5 |
@@ -300,19 +320,6 @@ Limitations:
   buildings; a Seveso-style analysis needs the official site plan.
 - Names are kept only for OSM public facilities. Names of businesses and private
   practices from Overture places are not stored.
-
-**Illustration: IATG / AASTP-1 separation distances.** For hazard division 1.1,
-IATG 01.80 and NATO AASTP-1 give an inhabited building distance of approximately
-IBD ≈ 22.2·Q^(1/3) m (Q = net explosive quantity in kg, larger quantities). The
-quantities below are examples only; the amount stored on site has not been
-published. Coefficients and minimum distances should be checked against the
-current standard before this is cited.
-
-| Example NEQ | IBD | Buildings outside the complex within IBD of the fire location |
-|---:|---:|---:|
-| 10 t | ≈ 478 m | 470 |
-| 50 t | ≈ 818 m | 1,302 |
-| 100 t | ≈ 1,030 m | 1,920 |
 
 ## Data sources and licences
 
